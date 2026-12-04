@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smile+ Clinic Manager</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#241611">
+<!-- Patient data leaves this device only through an action the user takes (WhatsApp link, backup file) or, when the clinic turns on
+     cloud sync, to the clinic's own Supabase project - and then only as encrypted records (see cloud/SETUP.md). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/app.css?v=7">
+</head>
+<body>
+<div id="boot" class="lock"><div class="lock-card"><img src="assets/icon-192.png" alt=""><strong>Smile+ Clinic Manager</strong><span class="muted small" id="boot-msg">Loading…</span></div></div>
+<div id="app" class="app" hidden></div>
+<div id="print-root"></div>
+<noscript>This tool needs JavaScript.</noscript>
+<script type="module" src="js/main.js?v=5"></script>
+</body>
+</html>

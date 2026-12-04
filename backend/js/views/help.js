@@ -1,0 +1,101 @@
+import { h, icon } from '../core/ui.js';
+
+export const title = 'Help';
+
+const topic = (heading, ...body) => h('details', { class: 'card help' }, h('summary', h('h3', heading)), h('div', { class: 'stack', style: { gap: '.6rem', marginTop: '.8rem' } }, ...body));
+const ul = items => h('ul', { style: { margin: 0, paddingLeft: '1.2rem', display: 'grid', gap: '.3rem' } }, items.map(i => h('li', i)));
+
+export function render({ root }) {
+  root.append(h('div', { class: 'stack', style: { maxWidth: '860px' } },
+    h('div', { class: 'card' }, h('h1', 'Smile+ Clinic Manager'), h('p', { class: 'muted', style: { margin: '.4rem 0 0' } }, 'One place for appointments, patient records, treatment plans, WhatsApp reminders and accounts. Everything is stored on this computer; nothing is sent to a server.')),
+
+    topic('First steps (10 minutes)', ul([
+      ['Open ', h('strong', 'Settings > Clinic'), ' and check the clinic name, phone, address and Google Maps link.'],
+      ['Under ', h('strong', 'Settings > Services & prices'), ', enter your own prices. They start empty on purpose.'],
+      ['Under ', h('strong', 'Settings > Hours & holidays'), ', check the opening hours and add holidays.'],
+      ['Under ', h('strong', 'Settings > Backup & data'), ', choose a backup folder (one that Google Drive or OneDrive syncs) and set a backup passphrase.'],
+      'Add your first patient, book an appointment, and try the WhatsApp page.',
+      ['Want to look around first? Use ', h('strong', 'Settings > Backup & data > Load demo data'), '. It fills an empty app with fictional patients; "Erase all data" removes it again.'],
+    ])),
+
+    topic('A normal day at the front desk', ul([
+      [h('strong', 'Book: '), 'New > Appointment (or click an empty slot on the calendar). The app warns about clashes and bookings outside opening hours.'],
+      [h('strong', 'Confirm: '), 'After booking, tap "Send confirmation" in the message that appears. WhatsApp opens with the text ready.'],
+      [h('strong', 'Visit: '), 'On the dashboard or calendar press Arrived, then Start, then Complete.'],
+      [h('strong', 'Bill: '), 'After Complete, press "Create invoice". Prices fill in from your services list; change anything per patient.'],
+      [h('strong', 'Collect: '), 'Press "Receive" on the invoice. Part payments, advances and refunds all work. Print or send the receipt.'],
+      [h('strong', 'Follow up: '), 'Open WhatsApp > Ready to send each morning for reminders, recalls and payment nudges.'],
+    ])),
+
+    topic('How WhatsApp sending works (and what it cannot do)', ul([
+      'Pressing Send opens WhatsApp (the app or WhatsApp Web) with the patient\'s number and the message already typed. You press the final send button in WhatsApp.',
+      'The app cannot send messages by itself and cannot tell whether a message was delivered or read. "Sent" means "opened in WhatsApp".',
+      'Fully automatic reminders need the paid WhatsApp Business Platform and an always-on server. This app is deliberately offline; ask your developer if you want that later.',
+      'Only message patients who have shared their number with you for this purpose. Use "Do not message" on a patient who asks to stop.',
+      'A WhatsApp personal or Business app on the same phone number is enough. Use the WhatsApp Web login on the clinic computer.',
+    ])),
+
+    topic('Asking patients to pay (UPI) and keeping the proof', ul([
+      [h('strong', 'Set it up once: '), 'Settings > UPI & QR. Enter the clinic\'s UPI ID, an optional payment link from your bank, and upload your QR picture.'],
+      [h('strong', 'Payment reminders: '), 'WhatsApp > Ready to send shows who owes money. The message already contains the UPI ID (and link) and asks the patient to reply with a screenshot of the payment.'],
+      [h('strong', 'The QR picture: '), 'WhatsApp links cannot attach a picture. Press Copy QR, open the chat, and paste with Ctrl + V. Or press Show QR and let the patient scan it from your screen. The QR is also printed on invoices that have a balance.'],
+      [h('strong', 'When the screenshot arrives: '), 'Save it from WhatsApp, then attach it when you press Receive on the invoice (drop it in or paste with Ctrl + V). It is stored with that payment, invoice and patient.'],
+      [h('strong', 'Documents page: '), 'Keep bills from vendors and labs, salary slips, cash records and any other picture or PDF. Add them from Expenses (when you record the expense), from a patient\'s Documents tab, or the Documents page.'],
+      'Pictures are shrunk to a readable size to save space; PDFs are kept as they are (up to 8 MB). iPhone HEIC photos are not supported: share them as JPG.',
+      'Copies of the files go into a "documents" folder next to your automatic backup. They are plain pictures, not covered by the backup passphrase, so keep that folder private.',
+    ])),
+
+    topic('Invoices, payments, advances and dues', ul([
+      'Invoice numbers look like INV/2627/0001 and restart every 1 April (Indian financial year). Receipt numbers work the same way (RCP/...).',
+      'A payment can be tied to an invoice or kept as an advance on the patient\'s account. If someone pays more than an invoice needs, the extra is kept as an advance.',
+      'Invoices, payments and expenses are never deleted. Use Void with a reason; every change is kept in an audit log inside the backup.',
+      'You cannot void an invoice that has payments. Void or reallocate the payments first.',
+      'Tax defaults to 0%. Dental services are generally exempt from GST but please confirm with your CA before relying on that.',
+    ])),
+
+    topic('Treatment plans', ul([
+      'Use a plan for treatments that happen in stages (implants, braces, full-mouth work). Add the stages with an estimate for each.',
+      'Schedule a stage and it becomes a normal appointment. Completing that appointment ticks the stage off. Then bill the stage in one click.',
+      'Print the estimate for the patient from the plan page. It states clearly that it is an estimate.',
+    ])),
+
+    topic('Phone, tablet and every desk (Cloud sync)', ul([
+      [h('strong', 'What it does: '), 'keeps the same patients, appointments, bills and documents on every device that is connected. Add or change something on the phone and it appears on the reception computer, and the other way round.'],
+      [h('strong', 'Set it up: '), 'Settings > Cloud sync has the steps (a free Supabase account, about 15 minutes, once). The longer guide is the file cloud/SETUP.md in the app folder.'],
+      [h('strong', 'Each device: '), 'open the app (at its https address on a phone or tablet), go to Settings > Cloud sync, sign in with your own email and password, and enter the clinic passphrase. The first device chooses the passphrase.'],
+      [h('strong', 'The cloud button at the top '), 'shows the state: Synced, Syncing, Offline (changes wait on the device and are sent later) or a problem to fix.'],
+      [h('strong', 'Private: '), 'everything is encrypted on the device with the clinic passphrase before it is sent, so the cloud service only stores unreadable text. Write the passphrase down: if it is lost the cloud copy can never be opened.'],
+      [h('strong', 'Two people, one record: '), 'the newest edit wins. If two desks are offline and both issue an invoice number, the clash is found afterwards and Billing offers to give one a new number.'],
+      [h('strong', 'Not a backup: '), 'a record deleted by mistake is deleted on every device. Keep the backups below, and consider Supabase\'s paid plan for daily database backups.'],
+    ])),
+
+    topic('Your data, backups and moving to a new computer', ul([
+      [h('strong', 'Without Cloud sync the data lives in this browser on this computer. '), 'If the browser data is cleared, the computer is replaced or the disk fails, it is gone unless you have backups. With Cloud sync a second copy is in your clinic cloud.'],
+      'Turn on the automatic folder backup (Chrome or Edge). Also download a backup file now and then and keep one off the computer (pen drive or cloud).',
+      'A downloaded backup file holds the list of documents but not the pictures themselves. The pictures are copied by the automatic folder backup; use Settings > Backup & data > Documents to copy or restore them.',
+      'Set a backup passphrase so backup files are encrypted. Write the passphrase down: if it is lost the backups cannot be opened.',
+      'To move to another computer: open the app there, go to Settings > Backup & data > Restore from a backup file.',
+      'Always open the app from the same address (the same Start shortcut). A different address is a different, empty database.',
+      'Use one window at a time. The app refuses to open twice so two windows never overwrite each other.',
+      'To use several devices, turn on Cloud sync instead of moving backup files around.',
+    ])),
+
+    topic('Privacy and security', ul([
+      'Patient data never leaves this computer except in the backups you make, the WhatsApp messages you choose to send and, if you turn on Cloud sync, the encrypted copy in your own clinic cloud.',
+      'The app asks for a User ID and password every time it opens, after Sign out (bottom of the sidebar) and after the idle time you choose. Change them in Settings > Security. The whole clinic shares one login.',
+      'The sign-in keeps casual visitors out; it is not encryption. Protect the computer with a Windows password and BitLocker, and keep it updated.',
+      'Backup files never contain the password, and restoring a backup never changes it.',
+      'Erasing a patient\'s personal data keeps their invoices and payments (so your accounts still add up) but removes name, phone, address and notes.',
+      'Keep patient records only as long as you need them and as the law and your professional body require. Ask your advisor if unsure.',
+    ])),
+
+    topic('Shortcuts and small things', ul([
+      [h('kbd', '/'), ' or ', h('kbd', 'Ctrl + K'), ' jumps to patient search.'],
+      'Clicking an empty slot on the day calendar starts a booking at that time.',
+      'Every table with a CSV button opens straight in Excel.',
+      'Reports > Print gives a clean one-page summary you can save as PDF.',
+    ])),
+
+    h('p', { class: 'small muted' }, [icon('shield', 14), ' Smile+ Clinic Manager runs entirely in your browser. Version 1.']),
+  ));
+}

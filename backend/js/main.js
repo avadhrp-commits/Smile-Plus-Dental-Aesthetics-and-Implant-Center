@@ -1,0 +1,323 @@
+// App bootstrap: database, sign-in screen, sidebar shell, hash router, reminder ticker.
+import { store } from './core/store.js';
+import { h, $, clear, icon, toast, modal, btn, field, closeAllModals, avatar } from './core/ui.js';
+import { checkLogin, loginRecord } from './core/login.js';
+import { currentQueue } from './core/queue.js';
+import { backupHealth, startAutoBackup, reauthorizeFolder } from './core/autobackup.js';
+import { norm, debounce } from './core/util.js';
+import { go } from './core/nav.js';
+import { cloudSync } from './core/syncrunner.js';
+
+const ROUTES = {
+  dashboard: { title: 'Dashboard', icon: 'home', load: () => import('./views/dashboard.js') },
+  appointments: { title: 'Appointments', icon: 'calendar', load: () => import('./views/appointments.js') },
+  patients: { title: 'Patients', icon: 'users', load: () => import('./views/patients.js') },
+  plans: { title: 'Treatment plans', icon: 'plan', load: () => import('./views/plans.js') },
+  billing: { title: 'Billing', icon: 'receipt', load: () => import('./views/billing.js') },
+  expenses: { title: 'Expenses', icon: 'wallet', load: () => import('./views/expenses.js') },
+  documents: { title: 'Documents', icon: 'folder', load: () => import('./views/documents.js') },
+  reports: { title: 'Reports', icon: 'chart', load: () => import('./views/reports.js') },
+  messages: { title: 'WhatsApp', icon: 'chat', load: () => import('./views/messages.js') },
+  settings: { title: 'Settings', icon: 'gear', load: () => import('./views/settings.js') },
+  help: { title: 'Help', icon: 'help', load: () => import('./views/help.js') },
+};
+
+// `locked` starts true: nothing is rendered until someone has signed in.
+const state = { cleanup: null, route: null, token: 0, locked: true, lastQueueCount: 0, failedLogins: 0, lockedUntil: 0, lastUser: '', autoBackup: null };
+let armIdle = () => {};
+
+// ------------------------------------------------------------------ routing
+function parseHash() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [path, query = ''] = raw.split('?');
+  const [route = 'dashboard', id = ''] = path.split('/').filter(Boolean).concat(['', '']).slice(0, 2);
+  return { route: route || 'dashboard', id: decodeURIComponent(id), params: new URLSearchParams(query) };
+}
+const collectScroll = root => new Map([...root.querySelectorAll('[data-scroll-key]')].map(el => [el.dataset.scrollKey, [el.scrollTop, el.scrollLeft]]));
+function restoreScroll(root, saved) {
+  for (const el of root.querySelectorAll('[data-scroll-key]')) {
+    const pos = saved.get(el.dataset.scrollKey);
+    if (pos) [el.scrollTop, el.scrollLeft] = pos;
+  }
+}
+
+async function renderRoute(preserve = false) {
+  if (state.locked) return;
+  const token = ++state.token;
+  const { route, id, params } = parseHash();
+  const key = ROUTES[route] ? route : 'dashboard';
+  const mod = await ROUTES[key].load();
+  if (token !== state.token) return;
+  const page = $('#page');
+  const saved = collectScroll(page);
+  const winY = preserve && state.route === key ? window.scrollY : 0;
+  state.cleanup?.();
+  state.cleanup = null;
+  clear(page);
+  try {
+    state.cleanup = mod.render({ root: page, id, params, go, refresh: () => renderRoute(true) }) || null;
+  } catch (e) {
+    console.error(e);
+    page.append(h('div', { class: 'card' }, h('h2', 'Something went wrong'), h('p', { class: 'muted' }, String(e.message || e)), btn('Back to dashboard', () => go('dashboard'), { kind: 'primary' })));
+  }
+  restoreScroll(page, saved);
+  window.scrollTo(0, winY);
+  state.route = key;
+  $('#page-title').textContent = ROUTES[key].title;
+  document.title = `${ROUTES[key].title} - Smile+ Clinic Manager`;
+  for (const a of document.querySelectorAll('.nav a')) a.classList.toggle('active', a.dataset.route === key);
+  document.getElementById('app').classList.remove('nav-open');
+}
+
+// ------------------------------------------------------------------ shell
+async function quickAdd() {
+  const m = modal({
+    title: 'Create new', size: 'sm',
+    body: h('div', { class: 'stack' }, [
+      ['calendar', 'Appointment', async () => (await import('./views/appointments.js')).openAppointmentForm({})],
+      ['users', 'Patient', async () => (await import('./views/patients.js')).openPatientForm({})],
+      ['receipt', 'Invoice', async () => (await import('./views/billing.js')).openInvoiceForm({})],
+      ['rupee', 'Record a payment', async () => (await import('./views/billing.js')).openPaymentForm({})],
+      ['wallet', 'Expense', async () => (await import('./views/expenses.js')).openExpenseForm({})],
+    ].map(([ico, label, fn]) => btn(label, () => { m.close(); fn(); }, { kind: 'secondary', ico }))),
+  });
+}
+
+function globalSearch() {
+  const input = h('input', { type: 'search', placeholder: 'Search patients - name or phone  ( / )', 'aria-label': 'Search patients', autocomplete: 'off' });
+  const results = h('div', { class: 'search-results', hidden: true });
+  const open = id => { results.hidden = true; input.value = ''; go('patients/' + id); };
+  const update = () => {
+    const q = norm(input.value);
+    const digits = input.value.replace(/\D/g, '');
+    if (!q) { results.hidden = true; return; }
+    const found = store.list('patients')
+      .filter(p => !p.erased && (norm(p.name).includes(q) || (digits.length >= 3 && String(p.phone || '').replace(/\D/g, '').includes(digits))))
+      .slice(0, 7);
+    clear(results);
+    if (!found.length) results.append(h('div', { class: 'empty small' }, 'No patients found'));
+    for (const p of found) results.append(h('button', { type: 'button', class: 'picker-item', onMousedown: e => { e.preventDefault(); open(p.id); } }, avatar(p.name, 26), h('span', h('strong', p.name), h('small', p.phone || 'no phone'))));
+    results.hidden = false;
+  };
+  input.addEventListener('input', update);
+  input.addEventListener('blur', () => setTimeout(() => (results.hidden = true), 120));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') results.querySelector('.picker-item')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    if (e.key === 'Escape') { input.value = ''; results.hidden = true; input.blur(); }
+  });
+  return { el: h('div', { class: 'search-box' }, icon('search', 16), input, results), input };
+}
+
+const fmtTime = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+// The little cloud button in the top bar: whether this device is in step with the others.
+const SYNC_LOOK = {
+  off: ['Not synced', 'grey'], syncing: ['Syncing...', 'ok'], synced: ['Synced', 'ok'], offline: ['Offline', 'warn'],
+  signin: ['Sign in to sync', 'warn'], key: ['Passphrase needed', 'warn'], error: ['Sync problem', 'bad'],
+};
+function syncChip() {
+  const el = h('button', { class: 'sync-chip', type: 'button', onClick: () => go('settings?section=cloud') });
+  const paint = s => {
+    const [label, tone] = SYNC_LOOK[s.state] || SYNC_LOOK.off;
+    const waiting = s.pending > 0 && s.state !== 'off' && s.state !== 'syncing' ? ` - ${s.pending} waiting` : '';
+    const when = s.lastSyncAt ? `Last synced ${fmtTime(s.lastSyncAt)}. ` : '';
+    el.className = `sync-chip ${tone === 'grey' ? '' : 'tone-' + tone}${s.state === 'syncing' ? ' busy' : ''}`;
+    el.replaceChildren(icon('cloud', 16), h('span', label + waiting));
+    el.title = s.state === 'off' ? 'This device keeps its own copy only. Click to sync with your other devices.' : `${when}${s.message || ''}`.trim() || 'Synced with the clinic cloud';
+    const foot = $('#where-data');
+    if (foot) foot.textContent = s.state === 'off' ? 'Data stays on this device' : 'Synced across your devices';
+  };
+  cloudSync.onChange(() => paint(cloudSync.status()));
+  paint(cloudSync.status());
+  return el;
+}
+
+function buildShell() {
+  const app = $('#app');
+  const search = globalSearch();
+  const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, Object.entries(ROUTES).filter(([k]) => k !== 'help' && k !== 'settings').map(([k, r]) =>
+    h('a', { href: '#/' + k, 'data-route': k }, icon(r.icon, 19), h('span', r.title), k === 'messages' && h('b', { class: 'count', id: 'msg-count', hidden: true }, '0')),
+  ));
+  const foot = h('div', { class: 'sidebar-foot' },
+    h('nav', { class: 'nav' }, ['settings', 'help'].map(k => h('a', { href: '#/' + k, 'data-route': k }, icon(ROUTES[k].icon, 19), h('span', ROUTES[k].title)))),
+    h('div', btn('Sign out', () => lock(), { kind: 'secondary', ico: 'lock', small: true })),
+    h('span', { class: 'small', id: 'where-data' }, 'Data stays on this device'),
+  );
+  clear(app).append(
+    h('aside', { class: 'sidebar' }, h('div', { class: 'brand' }, h('img', { src: 'assets/icon-192.png', alt: '' }), h('div', h('strong', 'Smile+'), h('span', 'Clinic Manager'))), nav, foot),
+    h('div', { class: 'nav-scrim', onClick: () => app.classList.remove('nav-open') }),
+    h('div', { class: 'main' },
+      h('header', { class: 'topbar' },
+        h('button', { class: 'icon-btn menu-btn', type: 'button', 'aria-label': 'Menu', onClick: () => app.classList.toggle('nav-open') }, icon('menu', 22)),
+        h('h1', { id: 'page-title' }, ''),
+        search.el,
+        syncChip(),
+        btn('New', quickAdd, { kind: 'primary', ico: 'plus' }),
+      ),
+      h('div', { class: 'page' }, h('div', { id: 'banners' }), h('main', { id: 'page' })),
+    ),
+  );
+  document.addEventListener('keydown', e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+    if ((e.key === '/' && !typing) || (e.key === 'k' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); search.input.focus(); }
+  });
+}
+
+async function renderBanners() {
+  const box = $('#banners');
+  if (!box) return;
+  clear(box);
+  const sync = cloudSync.status();
+  if (sync.connected && ['signin', 'key', 'error'].includes(sync.state)) {
+    box.append(h('div', { class: 'banner' + (sync.state === 'error' ? ' red' : '') }, icon('cloud', 20), h('div', { class: 'grow' }, sync.message || 'Syncing with the clinic cloud is not working.', sync.pending ? ` ${sync.pending} change${sync.pending === 1 ? ' is' : 's are'} waiting on this device, nothing is lost.` : ''),
+      btn(sync.state === 'error' ? 'Details' : 'Fix it', () => go('settings?section=cloud'), { kind: 'primary', small: true })));
+  }
+  const health = await backupHealth();
+  if (health.level !== 'ok') {
+    const action = health.action === 'reauthorize'
+      ? btn('Allow access', async () => { if (await reauthorizeFolder()) { toast('Automatic backup resumed', { tone: 'ok' }); state.autoBackup?.runNow(); renderBanners(); } }, { kind: 'primary', small: true })
+      : btn('Back up now', () => go('settings?section=backup'), { kind: 'primary', small: true });
+    box.append(h('div', { class: 'banner ' + (health.level === 'bad' ? 'red' : '') }, icon('shield', 20), h('div', { class: 'grow' }, health.message), action));
+  }
+}
+
+function updateQueueBadge() {
+  const badge = $('#msg-count');
+  if (!badge) return;
+  const { items } = currentQueue();
+  badge.hidden = items.length === 0;
+  badge.textContent = items.length;
+  if (items.length > state.lastQueueCount && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    new Notification('Smile+ Clinic Manager', { body: `${items.length} WhatsApp message${items.length === 1 ? '' : 's'} ready to send`, icon: 'assets/icon-192.png' });
+  }
+  state.lastQueueCount = items.length;
+}
+
+// ------------------------------------------------------------------ sign-in (a screen gate, not encryption)
+// One shared login for the clinic. It is asked for every time the app opens, after "Sign out",
+// and after the idle timeout. Nothing is rendered while signed out.
+function lock(info = '') {
+  if (state.locked) return;
+  state.locked = true;
+  closeAllModals();
+  state.cleanup?.();
+  state.cleanup = null;
+  clear($('#page')); // do not leave patient details sitting in the hidden page
+  state.route = null;
+  document.title = 'Sign in - Smile+ Clinic Manager';
+  $('#app').hidden = true;
+  showLogin(info);
+}
+
+function showLogin(info = '') {
+  const record = loginRecord(store);
+  if (!record) { // hosted copy, first time on this device: connect to the clinic Google Sheet, which also creates the local login
+    import('./views/connect.js').then(m => m.showConnect(email => { state.lastUser = email; showLogin('Connected. Sign in with the same email and password.'); }));
+    return;
+  }
+  const user = h('input', { type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', value: state.lastUser, 'aria-label': 'User ID' });
+  const pass = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', 'aria-label': 'Password' });
+  const msg = h('small', { class: 'err login-msg', role: 'alert' });
+  const submit = btn('Sign in', null, { kind: 'primary', type: 'submit' });
+  const form = h('form', { class: 'lock-card login-card', onSubmit: async e => {
+    e.preventDefault();
+    const wait = Math.ceil((state.lockedUntil - Date.now()) / 1000);
+    if (wait > 0) { msg.textContent = `Too many attempts. Try again in ${wait} seconds.`; return; }
+    msg.textContent = '';
+    submit.disabled = true;
+    let ok = false;
+    try { ok = await checkLogin(user.value, pass.value, record); } finally { submit.disabled = false; }
+    if (ok) {
+      state.failedLogins = 0;
+      state.lastUser = record.user;
+      state.locked = false;
+      overlay.remove();
+      $('#app').hidden = false;
+      armIdle();
+      await renderRoute();
+      updateQueueBadge();
+      renderBanners();
+      return;
+    }
+    pass.value = '';
+    if (++state.failedLogins >= 5) { state.lockedUntil = Date.now() + 30000; state.failedLogins = 0; msg.textContent = 'Too many attempts. Wait 30 seconds and try again.'; }
+    else msg.textContent = 'The User ID or password is not right.';
+    (user.value ? pass : user).focus();
+  } },
+  h('img', { src: 'assets/icon-192.png', alt: '' }),
+  h('strong', 'Smile+ Clinic Manager'),
+  h('span', { class: 'muted small' }, info || 'Sign in to continue'),
+  h('div', { class: 'login-fields' }, field('User ID', user), field('Password', pass)),
+  msg,
+  submit,
+  h('details', { class: 'login-help' }, h('summary', 'Forgot the password?'),
+    h('p', 'There is no email reset because everything stays on this computer. To start over, clear this app\'s site data in the browser (this erases the local data, so restore a backup file afterwards). A fresh copy of the app opens with the login it was handed over with.')));
+  const overlay = h('div', { class: 'lock' }, form);
+  document.body.append(overlay);
+  setTimeout(() => (user.value ? pass : user).focus(), 30);
+}
+
+function startIdleLock() {
+  let timer;
+  armIdle = () => {
+    clearTimeout(timer);
+    const mins = store.settings.privacy.autoLockMin;
+    if (mins > 0 && !state.locked) timer = setTimeout(() => lock(`Signed out after ${mins} minute${mins === 1 ? '' : 's'} without activity.`), mins * 60000);
+  };
+  for (const ev of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(ev, armIdle, { passive: true });
+  store.on(changed => { if (changed.includes('settings')) armIdle(); });
+}
+
+// ------------------------------------------------------------------ start
+async function start() {
+  const msg = $('#boot-msg');
+  try {
+    await store.init();
+  } catch (e) {
+    console.error(e);
+    msg.textContent = 'The local database could not be opened: ' + (e.message || e);
+    return;
+  }
+  // debugging hook, only when the address ends in ?debug on localhost (it hands out the whole store)
+  if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('debug')) window.__clinic = { store, go };
+  buildShell();
+  startIdleLock();
+  const rerender = debounce(() => { if (!state.locked) { renderRoute(true); updateQueueBadge(); renderBanners(); } }, 40);
+  // 'meta'-only changes (last-backup time, backup folder) must not rebuild the page under someone who is typing
+  // Changes arriving from another device wait until nobody is typing in a form or has a dialog open.
+  const typingNow = () => !!document.querySelector('.modal-backdrop') || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !!$('#page')?.contains(document.activeElement));
+  const rerenderRemote = debounce(() => {
+    if (state.locked) return;
+    if (typingNow()) { rerenderRemote(); return; }
+    rerender();
+  }, 1500);
+  store.on((changed, info) => {
+    if (changed.some(n => n !== 'audit' && n !== 'meta')) (info?.remote ? rerenderRemote : rerender)();
+    else if (changed.includes('meta')) renderBanners();
+  });
+  let lastSyncState = '';
+  cloudSync.onChange(s => { if (s.state !== lastSyncState) { lastSyncState = s.state; renderBanners(); } });
+  window.addEventListener('hashchange', () => renderRoute());
+  state.autoBackup = startAutoBackup(() => renderBanners());
+  cloudSync.start();
+  $('#boot').remove();
+  showLogin(); // everyone signs in first; renderRoute() runs after a successful sign-in
+  setInterval(() => { if (!state.locked) { updateQueueBadge(); renderBanners(); } }, 60000);
+  if ('serviceWorker' in navigator && ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'https:') {
+    navigator.serviceWorker?.register('sw.js').catch(() => {});
+  }
+}
+
+function showBlocked() {
+  $('#boot').querySelector('.lock-card').replaceChildren(h('strong', 'Already open'), h('p', { class: 'muted' }, 'Smile+ Clinic Manager is already open in another tab or window. Close this one and use that window so your data is never overwritten.'));
+}
+
+if (navigator.locks) {
+  navigator.locks.request('smileplus-clinic-manager', { ifAvailable: true }, async lockObj => {
+    if (!lockObj) return showBlocked();
+    await start();
+    await new Promise(() => {}); // hold the lock until this tab closes
+  });
+} else {
+  start();
+}
