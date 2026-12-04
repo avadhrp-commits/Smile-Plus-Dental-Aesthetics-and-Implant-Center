@@ -258,7 +258,8 @@ export function waLink(phoneDigits, text = '') {
 
 // ---------------------------------------------------------------- strings / collections
 export function renderTemplate(tpl, vars) {
-  return String(tpl ?? '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '') + '');
+  // only the fields we supply are filled; a name like {constructor} or {toString} must not pull in anything built into JavaScript
+  return String(tpl ?? '').replace(/\{(\w+)\}/g, (_, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? (vars[k] ?? '') : '') + '');
 }
 export function templateKeys(tpl) {
   return [...new Set([...String(tpl ?? '').matchAll(/\{(\w+)\}/g)].map(m => m[1]))];

@@ -112,3 +112,8 @@ export function buildRxData({ visit, patient, settings, next = null }) {
 
 // A file name for the PDF: "Prescription - Asha Patel - 2026-12-04.pdf" with characters Windows does not allow removed.
 export const rxFileName = (patientName, date) => `Prescription - ${text(patientName) || 'patient'} - ${date}.pdf`.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ');
+
+// The same prescription as a picture for WhatsApp: "Prescription - Asha Patel - 2026-12-04.jpg", or "... (page 2 of 3).jpg"
+// when it runs over several pages (page is 1-based).
+export const rxImageName = (patientName, date, page = 1, pages = 1) =>
+  rxFileName(patientName, date).replace(/\.pdf$/, pages > 1 ? ` (page ${page} of ${pages}).jpg` : '.jpg');

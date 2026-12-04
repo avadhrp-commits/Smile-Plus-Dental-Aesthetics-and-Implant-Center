@@ -1,12 +1,21 @@
 // App bootstrap: database, sign-in screen, sidebar shell, hash router, reminder ticker.
+import './core/compat.js'; // first: older phones need these fill-ins before any other file runs
 import { store } from './core/store.js';
 import { h, $, clear, icon, toast, modal, btn, field, closeAllModals, avatar } from './core/ui.js';
 import { checkLogin, loginRecord } from './core/login.js';
+import { loginStamp, startSession, touchSession, readSession, endSession, canResume, lockoutLeftMs, recordFailure, clearFailures } from './core/session.js';
 import { currentQueue } from './core/queue.js';
 import { backupHealth, startAutoBackup, reauthorizeFolder } from './core/autobackup.js';
 import { norm, debounce } from './core/util.js';
 import { go } from './core/nav.js';
 import { cloudSync } from './core/syncrunner.js';
+
+// The app must never run inside another site's page (clickjacking: invisible frame, real clicks). The hosting used here cannot
+// send an X-Frame-Options header, so the page refuses by itself and breaks out when it can.
+if (window.top !== window.self) {
+  try { window.top.location.href = window.location.href; } catch { /* a sandboxed frame is not allowed to move its parent */ }
+  throw new Error('Smile+ Clinic Manager does not run inside another page.');
+}
 
 const ROUTES = {
   dashboard: { title: 'Dashboard', icon: 'home', load: () => import('./views/dashboard.js') },
@@ -25,8 +34,10 @@ const ROUTES = {
 };
 
 // `locked` starts true: nothing is rendered until someone has signed in.
-const state = { cleanup: null, route: null, token: 0, locked: true, lastQueueCount: 0, failedLogins: 0, lockedUntil: 0, lastUser: '', autoBackup: null };
+const state = { cleanup: null, route: null, token: 0, locked: true, lastQueueCount: 0, lastUser: '', autoBackup: null, sessionStored: false };
 let armIdle = () => {};
+let recheckSession = () => {};
+const memory = () => { try { return window.localStorage; } catch { return null; } }; // null when the browser blocks site storage
 
 // ------------------------------------------------------------------ routing
 function parseHash() {
@@ -48,7 +59,20 @@ async function renderRoute(preserve = false) {
   const token = ++state.token;
   const { route, id, params } = parseHash();
   const key = ROUTES[route] ? route : 'dashboard';
-  const mod = await ROUTES[key].load();
+  let mod;
+  try {
+    mod = await ROUTES[key].load();
+  } catch (e) { // typically a weak mobile signal: the page's file did not arrive. Say so instead of leaving a blank screen.
+    console.error(e);
+    if (token !== state.token) return;
+    state.cleanup?.();
+    state.cleanup = null;
+    clear($('#page')).append(h('div', { class: 'card stack' }, h('h2', 'This page could not be loaded'),
+      h('p', { class: 'muted' }, 'The connection dropped while the page was loading. Your data is safe. Check the signal and try again.'),
+      h('div', { class: 'row' }, btn('Try again', () => renderRoute(), { kind: 'primary' }), btn('Reload the app', () => location.reload(), { kind: 'secondary' }))));
+    $('#page-title').textContent = ROUTES[key].title;
+    return;
+  }
   if (token !== state.token) return;
   const page = $('#page');
   const saved = collectScroll(page);
@@ -197,10 +221,13 @@ function updateQueueBadge() {
 }
 
 // ------------------------------------------------------------------ sign-in (a screen gate, not encryption)
-// One shared login for the clinic. It is asked for every time the app opens, after "Sign out",
-// and after the idle timeout. Nothing is rendered while signed out.
+// One shared login for the clinic. It is asked for when the app opens after being away longer than the "stay signed in"
+// time (1 hour by default, see core/session.js), after "Sign out" and after the idle timeout. Nothing is rendered while
+// signed out.
 function lock(info = '') {
   if (state.locked) return;
+  endSession(memory());
+  state.sessionStored = false;
   state.locked = true;
   closeAllModals();
   state.cleanup?.();
@@ -235,6 +262,18 @@ function labelTables() {
   run();
 }
 
+// Opens the app for a person who has just signed in, or whose earlier sign-in is still within the "stay signed in" time.
+async function enterApp(record) {
+  state.lastUser = record.user;
+  state.locked = false;
+  state.sessionStored = startSession(memory(), { user: record.user, stamp: loginStamp(record) }, store.settings.privacy.autoLockMin);
+  $('#app').hidden = false;
+  armIdle();
+  await renderRoute();
+  updateQueueBadge();
+  renderBanners();
+}
+
 function showLogin(info = '') {
   const record = loginRecord(store);
   if (!record) { // hosted copy, first time on this device: connect to the clinic Google Sheet, which also creates the local login
@@ -247,27 +286,20 @@ function showLogin(info = '') {
   const submit = btn('Sign in', null, { kind: 'primary', type: 'submit' });
   const form = h('form', { class: 'lock-card login-card', onSubmit: async e => {
     e.preventDefault();
-    const wait = Math.ceil((state.lockedUntil - Date.now()) / 1000);
+    const wait = Math.ceil(lockoutLeftMs(memory()) / 1000); // kept in storage, so refreshing the page does not reset it
     if (wait > 0) { msg.textContent = `Too many attempts. Try again in ${wait} seconds.`; return; }
     msg.textContent = '';
     submit.disabled = true;
     let ok = false;
     try { ok = await checkLogin(user.value, pass.value, record); } finally { submit.disabled = false; }
     if (ok) {
-      state.failedLogins = 0;
-      state.lastUser = record.user;
-      state.locked = false;
+      clearFailures(memory());
       overlay.remove();
-      $('#app').hidden = false;
-      armIdle();
-      await renderRoute();
-      updateQueueBadge();
-      renderBanners();
+      await enterApp(record);
       return;
     }
     pass.value = '';
-    if (++state.failedLogins >= 5) { state.lockedUntil = Date.now() + 30000; state.failedLogins = 0; msg.textContent = 'Too many attempts. Wait 30 seconds and try again.'; }
-    else msg.textContent = 'The User ID or password is not right.';
+    msg.textContent = recordFailure(memory()).locked ? 'Too many attempts. Wait 30 seconds and try again.' : 'The User ID or password is not right.';
     (user.value ? pass : user).focus();
   } },
   h('img', { src: 'assets/icon-192.png', alt: '' }),
@@ -283,14 +315,31 @@ function showLogin(info = '') {
   setTimeout(() => (user.value ? pass : user).focus(), 30);
 }
 
+const idleText = mins => (mins >= 60 && mins % 60 === 0 ? `${mins / 60} hour${mins === 60 ? '' : 's'}` : `${mins} minute${mins === 1 ? '' : 's'}`);
+
+// Signs out after the chosen time without activity, and keeps the remembered sign-in (see core/session.js) fresh while the
+// app is in use. Timers can be late or frozen on a phone, so the saved time is checked again whenever the page comes back.
 function startIdleLock() {
   let timer;
+  let lastTouch = 0;
+  const mins = () => store.settings.privacy.autoLockMin;
   armIdle = () => {
     clearTimeout(timer);
-    const mins = store.settings.privacy.autoLockMin;
-    if (mins > 0 && !state.locked) timer = setTimeout(() => lock(`Signed out after ${mins} minute${mins === 1 ? '' : 's'} without activity.`), mins * 60000);
+    if (state.locked) return;
+    const now = Date.now();
+    if (now - lastTouch > 15000) { lastTouch = now; touchSession(memory(), mins(), now); }
+    if (mins() > 0) timer = setTimeout(() => lock(`Signed out after ${idleText(mins())} without activity.`), mins() * 60000);
+  };
+  recheckSession = () => {
+    if (state.locked || !state.sessionStored) return;
+    if (!readSession(memory())) lock(mins() > 0 ? `Signed out after ${idleText(mins())} without activity.` : 'Signed out after a day away. Sign in to continue.');
   };
   for (const ev of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(ev, armIdle, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (!state.locked) touchSession(memory(), mins()); } // the away time starts now
+    else recheckSession();
+  });
+  window.addEventListener('pageshow', e => { if (e.persisted) recheckSession(); });
   store.on(changed => { if (changed.includes('settings')) armIdle(); });
 }
 
@@ -302,6 +351,7 @@ async function start() {
   } catch (e) {
     console.error(e);
     msg.textContent = 'The local database could not be opened: ' + (e.message || e);
+    bootCard()?.append(btn('Try again', () => location.reload(), { kind: 'secondary' }));
     return;
   }
   // debugging hook, only when the address ends in ?debug on localhost (it hands out the whole store)
@@ -328,23 +378,51 @@ async function start() {
   state.autoBackup = startAutoBackup(() => renderBanners());
   cloudSync.start();
   $('#boot').remove();
-  showLogin(); // everyone signs in first; renderRoute() runs after a successful sign-in
+  // Signed in recently on this device (within the "stay signed in" time)? Then open straight away; otherwise ask first.
+  // Nothing is rendered until one of the two has happened.
   setInterval(() => { if (!state.locked) { updateQueueBadge(); renderBanners(); } }, 60000);
-  if ('serviceWorker' in navigator && ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'https:') {
-    navigator.serviceWorker?.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'https:')) {
+    const hadController = !!navigator.serviceWorker.controller;
+    // A new version replaced the one this page started with: files fetched from now on may not match the ones already
+    // loaded, so ask for a reload (never forced: someone may be in the middle of typing).
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) toast('A new version of the app is ready.', { tone: 'ok', duration: 30000, action: { label: 'Reload now', onClick: () => location.reload() } });
+    });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  const record = loginRecord(store);
+  if (canResume(memory(), record)) {
+    try { await enterApp(record); } catch (e) { console.error(e); state.locked = true; $('#app').hidden = true; showLogin(); }
+  } else showLogin();
 }
+
+// Only one window may use the database at a time, or two copies of the app could overwrite each other's changes.
+const LOCK_NAME = 'smileplus-clinic-manager';
+const bootCard = () => $('#boot')?.querySelector('.lock-card');
+const bodyMessage = (title, text, ...extra) => document.body.replaceChildren(h('div', { class: 'lock' }, h('div', { class: 'lock-card stack' }, h('strong', title), h('p', { class: 'muted' }, text), ...extra)));
 
 function showBlocked() {
-  $('#boot').querySelector('.lock-card').replaceChildren(h('strong', 'Already open'), h('p', { class: 'muted' }, 'Smile+ Clinic Manager is already open in another tab or window. Close this one and use that window so your data is never overwritten.'));
+  // A phone can keep a frozen copy of the app alive in the background (an installed app plus a browser tab, or a tab that
+  // was never really closed), and that copy still holds the lock. Offer to take over instead of leaving the app unusable.
+  bootCard().replaceChildren(h('strong', 'Already open'),
+    h('p', { class: 'muted' }, 'Smile+ Clinic Manager is already open in another tab or window. Close that one and reload this page, so your data is never overwritten.'),
+    h('p', { class: 'muted small' }, 'Cannot find the other window (for example on a phone)? Use this window instead. The other one will stop.'),
+    btn('Use this window instead', () => acquire(true), { kind: 'primary' }),
+    btn('Reload', () => location.reload(), { kind: 'secondary' }));
 }
 
-if (navigator.locks) {
-  navigator.locks.request('smileplus-clinic-manager', { ifAvailable: true }, async lockObj => {
+function acquire(steal = false) {
+  navigator.locks.request(LOCK_NAME, steal ? { steal: true } : { ifAvailable: true }, async lockObj => {
     if (!lockObj) return showBlocked();
+    if (steal) { location.reload(); return new Promise(() => {}); } // restart on a clean page; the lock is held until the reload replaces this one
     await start();
     await new Promise(() => {}); // hold the lock until this tab closes
+  }).catch(e => {
+    if (e?.name !== 'AbortError') return console.error(e);
+    // another window took over (see showBlocked): stop using this one so two copies never write at the same time
+    bodyMessage('This window was closed', 'Smile+ Clinic Manager was opened in another window, so this one has stopped. You can close this tab.', btn('Use this window again', () => location.reload(), { kind: 'secondary' }));
   });
-} else {
-  start();
 }
+
+if (navigator.locks) acquire();
+else start();

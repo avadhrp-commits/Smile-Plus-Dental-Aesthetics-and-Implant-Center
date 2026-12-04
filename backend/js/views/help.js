@@ -23,7 +23,7 @@ export function render({ root }) {
       [h('strong', 'Confirm: '), 'After booking, tap "Send confirmation" in the message that appears. WhatsApp opens with the text ready.'],
       [h('strong', 'Visit: '), 'An appointment is only ever Confirmed, Completed or Cancelled. Press Completed (on the dashboard, the calendar or the appointment) and the visit page opens.'],
       [h('strong', 'Visit page: '), 'Write the observation, add medicines (tap a routine medicine, or type one), pick the advice, then choose what happens next: book the next visit, or "Treatment finished" if this was the last session. Save keeps everything with the patient.'],
-      [h('strong', 'Prescription: '), 'On the visit page press "Save & send on WhatsApp" for a PDF in one tap. It is also saved in the patient\'s Documents. PDF downloads it and Print prints it.'],
+      [h('strong', 'Prescription: '), 'On the visit page press "Save & send on WhatsApp" and the prescription goes to the patient as a picture (JPEG), in one tap. A PDF copy is kept in the patient\'s Documents. The PDF button downloads that copy and Print prints it.'],
       [h('strong', 'Bill: '), 'After Completed, press "Create invoice" (on the visit page or the appointment). Prices fill in from your services list; change anything per patient.'],
       [h('strong', 'Collect: '), 'Press "Receive" on the invoice. Part payments, advances and refunds all work. Print or send the receipt.'],
       [h('strong', 'Follow up: '), 'Open WhatsApp > Ready to send each morning for reminders, recalls and payment nudges.'],
@@ -33,8 +33,8 @@ export function render({ root }) {
       [h('strong', 'Routine medicines: '), 'Open Medicines and add the medicines you prescribe often, once, with the usual dose (1-0-1 means morning and night), when to take them (before or after food, after dinner...) and the number of days. The list starts empty on purpose: dosing is the doctor\'s decision. On the visit page they appear as one-tap buttons and you can change anything for a patient.'],
       [h('strong', 'Drafting a prescription: '), 'On the visit page you can also type any medicine that is not on the list. Tick "Remember new medicines" to add it to the routine list. "Repeat the prescription of..." copies the patient\'s last one.'],
       [h('strong', 'Prescriptions by day: '), 'Medicines > Prescriptions lists every prescription, newest first. Pick a day or search a patient, then press WhatsApp, PDF or Print.'],
-      [h('strong', 'Sending the PDF: '), 'On a phone or tablet the share sheet opens: choose WhatsApp and the patient\'s chat. On a computer the PDF downloads and the WhatsApp chat opens; press the paperclip, choose Document and pick the PDF (a WhatsApp link cannot attach a file by itself).'],
-      [h('strong', 'What is printed: '), 'Clinic name, address and phone (Settings > Clinic), the doctor\'s name, the patient\'s allergies, the medicines, advice and the next visit. Medicines > On the prescription sets the qualifications, the bottom line and the ready-made advice. The PDF is a picture of the page, so its text cannot be selected or copied.'],
+      [h('strong', 'Sending the picture: '), 'On a phone or tablet the share sheet opens: choose WhatsApp and the patient\'s chat. On a computer the picture is copied and the WhatsApp chat opens: press Ctrl + V in the chat, then Send. If the browser will not copy it, the picture is saved to Downloads and you add it with the paperclip (Photos & videos). A WhatsApp link cannot attach a file by itself. A prescription with several pages is sent as several pictures.'],
+      [h('strong', 'What is printed: '), 'Clinic name, address and phone (Settings > Clinic), the doctor\'s name, the patient\'s allergies, the medicines, advice and the next visit. Medicines > On the prescription sets the qualifications, the bottom line and the ready-made advice. The prescription is drawn as a picture of the page, so its text cannot be selected or copied.'],
     ])),
 
     topic('How WhatsApp sending works (and what it cannot do)', ul([
@@ -92,7 +92,7 @@ export function render({ root }) {
 
     topic('Privacy and security', ul([
       'Patient data never leaves this computer except in the backups you make, the WhatsApp messages you choose to send and, if you turn on Cloud sync, the encrypted copy in your own clinic cloud.',
-      'The app asks for a User ID and password every time it opens, after Sign out (bottom of the sidebar) and after the idle time you choose. Change them in Settings > Security. The whole clinic shares one login.',
+      'You stay signed in on this device for 1 hour after you last used the app, so a refresh or re-opening does not ask again. It asks for the User ID and password after that time away, after Sign out (bottom of the sidebar) and when the login is changed. Choose a shorter time in Settings > Security on a shared computer. The whole clinic shares one login.',
       'The sign-in keeps casual visitors out; it is not encryption. Protect the computer with a Windows password and BitLocker, and keep it updated.',
       'Backup files never contain the password, and restoring a backup never changes it.',
       'Erasing a patient\'s personal data keeps their invoices and payments (so your accounts still add up) but removes name, phone, address and notes.',

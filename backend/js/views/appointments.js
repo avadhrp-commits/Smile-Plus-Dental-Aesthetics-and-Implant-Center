@@ -304,7 +304,7 @@ export function openApptDetail(id) {
       h('hr'),
       h('div', { class: 'row' },
         a.status === 'completed' && btn(visit ? 'Visit & prescription' : 'Write visit notes', () => { m.close(); go('visit/' + a.id); }, { small: true, kind: 'primary', ico: 'pill' }),
-        visit && hasRxContent(visit) && h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(visit.id), title: 'Send the prescription PDF on WhatsApp' }, icon('whatsapp', 15), h('span', 'Prescription')),
+        visit && hasRxContent(visit) && h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(visit.id), title: 'Send the prescription as a picture on WhatsApp' }, icon('whatsapp', 15), h('span', 'Prescription')),
         canMessage(p) && ['confirmation', 'reminder'].map(kind => {
           const { text, url } = compose(kind, { patient: p, appt: a, settings: store.settings });
           return h('a', { class: 'btn btn-wa btn-sm', href: url, target: '_blank', rel: 'noopener noreferrer', onClick: () => markSent({ kind, refId: a.id, patientId: p.id, text }, text) }, icon('whatsapp', 15), kind === 'confirmation' ? 'Send confirmation' : 'Send reminder');

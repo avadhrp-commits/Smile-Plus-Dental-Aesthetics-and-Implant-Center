@@ -13,13 +13,52 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=11">
+<link rel="stylesheet" href="css/app.css?v=12">
+<!-- Load the first screen in parallel instead of one import level at a time (matters on a phone). The list is checked by tests/preload.test.mjs. -->
+<link rel="modulepreload" href="js/main.js?v=10">
+<link rel="modulepreload" href="js/core/actions.js">
+<link rel="modulepreload" href="js/core/autobackup.js">
+<link rel="modulepreload" href="js/core/backup.js">
+<link rel="modulepreload" href="js/core/billing.js">
+<link rel="modulepreload" href="js/core/cloud.js">
+<link rel="modulepreload" href="js/core/compat.js">
+<link rel="modulepreload" href="js/core/crypto.js">
+<link rel="modulepreload" href="js/core/db.js">
+<link rel="modulepreload" href="js/core/defaultlogin.js">
+<link rel="modulepreload" href="js/core/defaults.js">
+<link rel="modulepreload" href="js/core/docs.js">
+<link rel="modulepreload" href="js/core/files.js">
+<link rel="modulepreload" href="js/core/gscloud.js">
+<link rel="modulepreload" href="js/core/login.js">
+<link rel="modulepreload" href="js/core/messages.js">
+<link rel="modulepreload" href="js/core/nav.js">
+<link rel="modulepreload" href="js/core/pdf.js">
+<link rel="modulepreload" href="js/core/queue.js">
+<link rel="modulepreload" href="js/core/rx.js">
+<link rel="modulepreload" href="js/core/rxdoc.js">
+<link rel="modulepreload" href="js/core/rxpdf.js">
+<link rel="modulepreload" href="js/core/schedule.js">
+<link rel="modulepreload" href="js/core/session.js">
+<link rel="modulepreload" href="js/core/store.js">
+<link rel="modulepreload" href="js/core/sync.js">
+<link rel="modulepreload" href="js/core/syncrunner.js">
+<link rel="modulepreload" href="js/core/ui.js">
+<link rel="modulepreload" href="js/core/util.js">
+<link rel="modulepreload" href="js/views/appointments.js">
+<link rel="modulepreload" href="js/views/billing.js">
+<link rel="modulepreload" href="js/views/dashboard.js">
+<link rel="modulepreload" href="js/views/documents.js">
+<link rel="modulepreload" href="js/views/patients.js">
+<link rel="modulepreload" href="js/views/plans.js">
+<link rel="modulepreload" href="js/views/print.js">
+<link rel="modulepreload" href="js/views/rxshare.js">
+<link rel="modulepreload" href="js/views/shared.js">
 </head>
 <body>
 <div id="boot" class="lock"><div class="lock-card"><img src="assets/icon-192.png" alt=""><strong>Smile+ Clinic Manager</strong><span class="muted small" id="boot-msg">Loading…</span></div></div>
 <div id="app" class="app" hidden></div>
 <div id="print-root"></div>
 <noscript>This tool needs JavaScript.</noscript>
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

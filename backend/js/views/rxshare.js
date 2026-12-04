@@ -6,7 +6,7 @@ import * as actions from '../core/actions.js';
 import { waLink, normalizePhone } from '../core/util.js';
 import { messageText } from '../core/messages.js';
 import { buildRxData, nextVisitSentence } from '../core/rx.js';
-import { renderRxPdf, canShareFile, shareFile, pagesToImages } from '../core/rxpdf.js';
+import { renderRxPdf, canShareFiles, shareFiles, copyJpegToClipboard, pagesToImages } from '../core/rxpdf.js';
 import { markSent } from './shared.js';
 
 const cache = new Map(); // visitId -> { sig, out }: a second tap (the share sheet needs a fresh tap) reuses the finished PDF
@@ -56,9 +56,14 @@ export async function printPrescription(visitId) {
   } catch (e) { fail(e); }
 }
 
-// One click: on a phone or tablet the PDF goes straight into WhatsApp through the share sheet. A computer cannot hand a file
-// to WhatsApp (the chat link carries text only), so there the PDF is saved and the patient's chat opens with the message
-// ready: the PDF is added with the paperclip.
+const savePictures = out => out.images.forEach((f, i) => download(f.name, out.pages[i], 'image/jpeg'));
+
+// One click, sent to WhatsApp as a PICTURE (JPEG, one per page; a picture opens in the chat itself and needs no PDF reader).
+// - Phone or tablet: the share sheet opens with the picture(s); choose WhatsApp and the chat.
+// - Computer: a computer cannot hand a file to WhatsApp (the chat link carries text only). The picture is copied to the
+//   clipboard and the patient's chat opens with the message ready; press Ctrl + V in the chat, then Send. If the browser
+//   will not copy (or the prescription has several pages) the pictures are saved to Downloads and added with the paperclip.
+// The PDF stays the record kept in the patient's documents (makePdf saves it).
 export async function sendPrescription(visitId) {
   const visit = store.get('visits', visitId);
   const patient = visit && store.get('patients', visit.patientId);
@@ -68,20 +73,24 @@ export async function sendPrescription(visitId) {
   const next = nextOf(visit);
   const text = messageText('rx', { patient, appt: { date: visit.date, doctorId: visit.doctorId }, settings: store.settings, extra: { vars: { nextVisit: nextVisitSentence({ ...next, finished: visit.finished }) } } });
   const item = { kind: 'manual:rx', refId: visit.id, patientId: visit.patientId };
-  if (canShareFile(out.file)) {
+  if (canShareFiles(out.images)) {
     try {
-      if ((await shareFile(out.file, { title: out.name, text })) === 'shared') await markSent(item, text);
+      if ((await shareFiles(out.images, { title: out.imageNames[0], text })) === 'shared') await markSent(item, text);
       return;
     } catch (e) {
       if (e?.name === 'NotAllowedError') return toast('The prescription is ready. Tap WhatsApp once more to send it.', { tone: 'ok', duration: 7000 });
-      console.warn('The share sheet failed, using the download instead', e);
+      console.warn('The share sheet failed, using the clipboard or download instead', e);
     }
   }
-  download(out.name, out.bytes, 'application/pdf');
   const phone = normalizePhone(patient.phone);
-  if (!phone) return toast('PDF saved to your Downloads. This patient has no valid phone number, so WhatsApp could not be opened.', { tone: 'warn', duration: 9000 });
+  const single = out.images.length === 1;
+  const copied = single && await copyJpegToClipboard(out.pages[0]);
+  if (!copied) savePictures(out);
+  if (!phone) return toast(copied ? 'Prescription picture copied, but this patient has no valid phone number, so WhatsApp could not be opened.' : 'Prescription picture saved to your Downloads. This patient has no valid phone number, so WhatsApp could not be opened.', { tone: 'warn', duration: 9000 });
   const url = waLink(phone, text);
   window.open(url, '_blank', 'noopener');
   await markSent(item, text);
-  toast('PDF saved to your Downloads. In the WhatsApp chat, tap the paperclip, choose Document and pick that PDF.', { tone: 'ok', duration: 12000, action: { label: 'Open chat again', onClick: () => window.open(url, '_blank', 'noopener') } });
+  const open = { label: 'Open chat again', onClick: () => window.open(url, '_blank', 'noopener') };
+  if (copied) toast('Prescription picture copied. In the WhatsApp chat press Ctrl + V, then Send.', { tone: 'ok', duration: 14000, action: { label: 'Save picture instead', onClick: () => savePictures(out) } });
+  else toast(`${single ? 'Prescription picture' : 'Prescription pictures'} saved to your Downloads. In the WhatsApp chat press the paperclip, choose Photos & videos and pick ${single ? 'it' : 'them'}.`, { tone: 'ok', duration: 14000, action: open });
 }

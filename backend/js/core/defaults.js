@@ -113,7 +113,7 @@ export const DEFAULT_TEMPLATES = {
       '{payInfo}\n\n' +
       'After paying, please send us a screenshot of the payment here so we can update your account. Thank you.',
   },
-  // sent by hand from the visit page, together with the prescription PDF; {nextVisit} is a ready-made sentence or nothing
+  // sent by hand from the visit page, together with the prescription picture; {nextVisit} is a ready-made sentence or nothing
   rx: {
     label: 'Prescription (manual)',
     text:
@@ -144,7 +144,8 @@ export const DEFAULT_TEMPLATES = {
 
 // Bumped when a default template changes. migrateSettings() upgrades a template only if the clinic
 // never edited it (its text still equals the old default), so customised wording is never overwritten.
-export const TEMPLATES_REV = 3;
+export const TEMPLATES_REV = 4;
+export const DEFAULT_AUTOLOCK_MIN = 60; // stay signed in for 1 hour of inactivity (it was 10 minutes before revision 4)
 // The clinic's UPI ID for collecting payments (given by the owner, 2026-12-04). It goes into the {payInfo} line of the
 // payment reminder and onto unpaid invoices. Change it any time in Settings > UPI & QR.
 export const CLINIC_UPI_ID = 'yashasvi712-1@okaxis';
@@ -157,6 +158,8 @@ export function migrateSettings(s) {
     if (rev < 2 && s.templates?.due?.text === LEGACY_DUE_TEXT) s.templates.due.text = DEFAULT_TEMPLATES.due.text;
     // once: a clinic that has not entered a UPI ID yet starts with the clinic's own (never overwrites one that was typed)
     if (rev < 3 && s.billing && !String(s.billing.upiId || '').trim()) s.billing.upiId = CLINIC_UPI_ID;
+    // once: the old starting value (10 minutes) becomes the new 1 hour; any other value was chosen by the clinic and stays
+    if (rev < 4 && s.privacy && s.privacy.autoLockMin === 10) s.privacy.autoLockMin = DEFAULT_AUTOLOCK_MIN;
     s.templatesRev = TEMPLATES_REV;
   }
   return s;
@@ -222,7 +225,7 @@ export function defaultSettings() {
       ],
     },
     expenseCategories: [...EXPENSE_CATEGORIES],
-    privacy: { autoLockMin: 10 }, // the sign-in itself lives in the 'login' meta record (see core/login.js)
+    privacy: { autoLockMin: DEFAULT_AUTOLOCK_MIN }, // minutes without activity before signing out, and how long a refresh or re-open stays signed in. The sign-in itself lives in the 'login' meta record (see core/login.js)
     counters: {},
   };
 }

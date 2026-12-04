@@ -50,11 +50,13 @@ export function createStore() {
   const metaMap = new Map();
   let settings = defaultSettings();
   const listeners = new Set();
+  let version = 0; // goes up on every change, so a screen can reuse an expensive result until the data actually changes
   let tracking = false; // true while connected to the cloud: changes are queued for upload
   let counterHook = null; // (key, floor) => Promise<number|null>  - the cloud's invoice/receipt counter
   let fileFetcher = null; // (id) => Promise<{mime,data}|null>      - downloads a document file on demand
 
   function emit(changed, info = {}) {
+    version++;
     for (const fn of listeners) {
       try {
         fn(changed, info);
@@ -72,6 +74,7 @@ export function createStore() {
   }
 
   async function loadFromDb() {
+    version++;
     for (const s of DATA_STORES) {
       maps[s] = new Map((await db.getAll(conn, s)).map(r => [r.id, r]));
       delete caches[s];
@@ -155,6 +158,10 @@ export function createStore() {
       maps[name].delete(id);
       delete caches[name];
       emit([name]);
+    },
+
+    get version() {
+      return version;
     },
 
     // ---- settings & meta

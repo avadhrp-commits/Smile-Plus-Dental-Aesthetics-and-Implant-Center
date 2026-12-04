@@ -76,7 +76,7 @@ function rxTab(root) {
             h('div', { class: 'time-col' }, fmtDate(v.date)),
             h('div', { class: 'body' }, h('span', { class: 'title' }, patientLink(v.patientId)), h('small', meds.length ? `${meds.length} medicine${meds.length === 1 ? '' : 's'}: ${meds.join(', ')}` : 'Advice only')),
             h('div', { class: 'row' },
-              h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(v.id), title: 'Send this prescription as a PDF on WhatsApp' }, icon('whatsapp', 15), h('span', 'WhatsApp')),
+              h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(v.id), title: 'Send this prescription as a picture on WhatsApp' }, icon('whatsapp', 15), h('span', 'WhatsApp')),
               btn('PDF', () => downloadPrescription(v.id), { small: true, ico: 'download' }),
               btn('', () => printPrescription(v.id), { small: true, kind: 'ghost', ico: 'print', title: 'Print' }),
               btn('', () => go('visit/' + v.id), { small: true, kind: 'ghost', ico: 'edit', title: 'Open and edit' })));

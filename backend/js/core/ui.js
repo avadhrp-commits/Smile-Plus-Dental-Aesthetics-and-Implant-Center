@@ -114,7 +114,8 @@ export const optionEls = (items, selected) =>
   });
 
 export function btn(label, onClick, { kind = 'secondary', ico, title, disabled, type = 'button', small } = {}) {
-  return h('button', { class: `btn btn-${kind}${small ? ' btn-sm' : ''}`, type, title, disabled, onClick }, ico && icon(ico, 16), label && h('span', label));
+  // an icon-only button has no text, so its title doubles as the name that screen readers announce
+  return h('button', { class: `btn btn-${kind}${small ? ' btn-sm' : ''}`, type, title, 'aria-label': label ? null : title, disabled, onClick }, ico && icon(ico, 16), label && h('span', label));
 }
 export function waButton(label, url, onClick, opts = {}) {
   const a = h('a', { class: `btn btn-wa${opts.small ? ' btn-sm' : ''}`, href: url || '#', target: '_blank', rel: 'noopener noreferrer', title: opts.title }, icon('whatsapp', 16), h('span', label));

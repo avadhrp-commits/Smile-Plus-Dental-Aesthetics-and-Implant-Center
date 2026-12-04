@@ -70,7 +70,7 @@ function planCalendar() {
   }
   const step = n => { const d = addDays(monthStart(cal.month), n > 0 ? 32 : -1); cal.month = monthStart(d); go('plans?tab=calendar'); };
   return h('div', { class: 'stack' },
-    h('div', { class: 'cal-head' }, btn('', () => step(-1), { ico: 'left' }), btn('This month', () => { cal.month = todayStr(); go('plans?tab=calendar'); }), btn('', () => step(1), { ico: 'right' }), h('div', { class: 'cal-title' }, monthLabel(cal.month)),
+    h('div', { class: 'cal-head' }, btn('', () => step(-1), { ico: 'left', title: 'Previous month' }), btn('This month', () => { cal.month = todayStr(); go('plans?tab=calendar'); }), btn('', () => step(1), { ico: 'right', title: 'Next month' }), h('div', { class: 'cal-title' }, monthLabel(cal.month)),
       h('div', { class: 'row small' }, badge('Planned', 'gold'), badge('Booked', 'blue'), badge('Done', 'green'), badge('Overdue', 'red'))),
     grid,
     overdue.length > 0 && h('section', { class: 'card' }, h('h2', { style: { marginBottom: '.6rem' } }, 'Overdue stages'), h('div', { class: 'list' }, overdue.map(({ pl, s }) => h('div', { class: 'list-item clickable', onClick: () => go('plans/' + pl.id) }, h('div', { class: 'body' }, h('span', { class: 'title' }, `${patientName(pl.patientId)} - ${s.title}`), h('small', `${pl.title} · was planned for ${fmtDate(s.targetDate)}`)), badge('Overdue', 'red'))))),

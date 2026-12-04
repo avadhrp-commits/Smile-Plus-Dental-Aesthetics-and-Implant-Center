@@ -134,7 +134,7 @@ export function render({ root, id, params, go }) {
   paintRx();
 
   // ------------------------------------------------------------ advice
-  const advice = h('textarea', { rows: 4, placeholder: 'One instruction per line', onInput: e => (f.advice = e.target.value) }, f.advice || '');
+  const advice = h('textarea', { rows: 4, placeholder: 'One instruction per line', 'aria-label': 'Advice, one instruction per line', onInput: e => (f.advice = e.target.value) }, f.advice || '');
   const adviceCard = h('section', { class: 'card stack', style: { gap: '.7rem' } }, h('div', { class: 'card-head', style: { marginBottom: 0 } }, h('h2', 'Advice'), h('a', { href: '#/medicines?tab=setup', class: 'small' }, 'Edit ready-made advice')),
     advice,
     settings.rx.advicePresets.length > 0 && h('div', { class: 'chips' }, settings.rx.advicePresets.map(a => h('button', { type: 'button', class: 'chip chip-btn', onClick: () => { advice.value = (advice.value.trim() ? advice.value.replace(/\s*$/, '\n') : '') + a; f.advice = advice.value; } }, '+ ' + a))));

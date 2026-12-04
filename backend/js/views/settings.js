@@ -2,6 +2,7 @@ import { h, btn, icon, field, optionEls, modal, toast, confirmDialog, promptDial
 import { store } from '../core/store.js';
 import { cloudSync, MIN_PASSPHRASE } from '../core/syncrunner.js';
 import { checkLogin, saveLogin, loginRecord, usingDefaultLogin, MIN_PASSWORD } from '../core/login.js';
+import { startSession, loginStamp } from '../core/session.js';
 import { messageText, payLinkFor } from '../core/messages.js';
 import { imageToDataUrl } from '../core/files.js';
 import * as docs from '../core/docs.js';
@@ -92,7 +93,7 @@ function hoursSection(body) {
   }));
   const paintHol = () => clear(hol).append(...(holidays.length ? holidays : [{ _none: true }]).map((x, i) => x._none ? h('span', { class: 'muted' }, 'No holidays added.') : h('div', { class: 'row' },
     h('input', { type: 'date', value: x.date, style: { width: '170px' }, onInput: e => (x.date = e.target.value) }), h('input', { type: 'text', value: x.label || '', placeholder: 'e.g. Diwali', style: { flex: '1', minWidth: '160px' }, onInput: e => (x.label = e.target.value) }),
-    btn('', () => { holidays.splice(i, 1); paintHol(); }, { kind: 'ghost', small: true, ico: 'trash' }))));
+    btn('', () => { holidays.splice(i, 1); paintHol(); }, { kind: 'ghost', small: true, ico: 'trash', title: 'Remove holiday' }))));
   const save = async () => {
     for (const k of DAY_ORDER) for (const [a, b] of hours[k] || []) if (!(timeToMin(a) < timeToMin(b))) return toast(`${WEEKDAYS[k]}: a session must end after it starts.`, { tone: 'bad' });
     if (holidays.some(x => !isDateStr(x.date))) return toast('Every holiday needs a valid date.', { tone: 'bad' });
@@ -272,12 +273,14 @@ function securitySection(body) {
     if (pw1.value !== pw2.value) return toast('The two new passwords do not match.', { tone: 'bad' });
     try { await saveLogin(store, newUser.value, pw1.value); } catch (e) { return toast(e.message, { tone: 'bad' }); }
     who.textContent = loginRecord(store).user;
+    // this device stays signed in with the new details; every other remembered sign-in is now out of date and asks again
+    try { startSession(window.localStorage, { user: loginRecord(store).user, stamp: loginStamp(loginRecord(store)) }, p.autoLockMin); } catch { /* storage blocked: next open asks */ }
     startWarn?.remove();
     for (const el of [cur, pw1, pw2]) el.value = '';
     toast('Sign-in details changed. Use them the next time you sign in.', { tone: 'ok', duration: 6000 });
   };
   const signInCard = card(h('h2', 'Sign-in'),
-    h('p', { style: { margin: 0 } }, 'The whole clinic shares one login, asked for when the app opens, after Sign out, and after the idle time below. Current User ID: ', who, '.'),
+    h('p', { style: { margin: 0 } }, 'The whole clinic shares one login. It is asked for after Sign out, and when the app is opened after being away longer than the time below (refreshing the page or re-opening the app within that time does not ask again). Current User ID: ', who, '.'),
     startWarn,
     h('div', { class: 'warn' }, icon('shield', 16), 'The sign-in keeps casual visitors out. It is not encryption: someone with access to this computer\'s user account could still reach the data. Use a Windows password and disk encryption (BitLocker) for real protection.'),
     h('div', { class: 'form-grid' },
@@ -286,7 +289,8 @@ function securitySection(body) {
       field(`New password (at least ${MIN_PASSWORD} characters)`, pw1, { hint: 'Case-sensitive.' }),
       field('Repeat the new password', pw2)),
     h('div', btn('Change sign-in details', changeLogin, { kind: 'primary', ico: 'check' })),
-    field('Sign out automatically after', h('select', { style: { width: 'auto' }, onChange: e => commit(s => { s.privacy.autoLockMin = Number(e.target.value); }, 'Saved') }, optionEls([[1, '1 minute'], [5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [0, 'Never']], p.autoLockMin))),
+    field('Stay signed in until away for', h('select', { style: { width: 'auto', maxWidth: '100%' }, onChange: e => commit(s => { s.privacy.autoLockMin = Number(e.target.value); }, 'Saved') }, optionEls([[1, '1 minute (ask almost every time)'], [5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour (recommended)'], [120, '2 hours'], [240, '4 hours'], [480, '8 hours'], [0, 'Until 24 hours away']], p.autoLockMin)),
+      { hint: 'Counted from the last time the app was used on this device. Working normally keeps you signed in; Sign out always asks again next time. "Until 24 hours away" never signs out while you keep using it. Use a shorter time on a shared or front-desk computer.' }),
     note('If the password is forgotten there is no reset by email. Clear this app\'s site data in the browser (that erases the local data, so keep backups) and restore a backup file; the app then opens with the login it was handed over with. Backup files never contain the password.'));
   const storage = card(h('h2', 'Where your data lives'), h('p', { style: { margin: 0 } }, store.getMeta('cloud')?.connected
     ? 'A copy is stored inside this browser, on this device, so the app works without internet. The same records are also kept in your clinic cloud (your own Supabase project), encrypted on the device before they are sent, so other devices can use them. Nothing is sent anywhere else.'

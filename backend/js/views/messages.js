@@ -19,6 +19,7 @@ const PLACEHOLDERS = {
 const edits = new Map(); // queue item key -> edited text (kept while the screen re-renders)
 const editing = new Set();
 const logState = { limit: 100 };
+const queueState = { limit: 40 }; // how many ready messages are drawn; a big clinic can have thousands (recalls), which would freeze the page
 
 export const kindLabel = kind => (kind.startsWith('manual:') ? 'Message: ' + (store.settings.templates[kind.slice(7)]?.label || 'custom') : KIND_LABELS[kind] || kind);
 
@@ -63,11 +64,13 @@ function queueTab(root) {
   } else {
     wrap.append(h('div', { class: 'row between' }, h('h2', `${items.length} message${items.length === 1 ? '' : 's'} ready`),
       btn('Open next in WhatsApp', () => { const it = items[0]; const text = edits.get(it.key) ?? it.text; window.open(waLink(it.phone, text), '_blank', 'noopener'); markSent(it, text); }, { kind: 'primary', ico: 'whatsapp', title: 'Opens the first message and marks it as sent' })));
-    wrap.append(h('div', { class: 'grid-2' }, items.map(queueCard)));
+    wrap.append(h('div', { class: 'grid-2' }, items.slice(0, queueState.limit).map(queueCard)));
+    if (items.length > queueState.limit) wrap.append(h('div', { class: 'row', style: { justifyContent: 'center' } }, btn(`Show more (${items.length - queueState.limit} more waiting)`, () => { queueState.limit += 40; go('messages?tab=queue'); })));
   }
   if (skipped.length) {
     wrap.append(h('section', { class: 'card' }, h('h3', { style: { marginBottom: '.5rem' } }, `Cannot be messaged (${skipped.length})`),
-      h('div', { class: 'list' }, skipped.map(s => h('div', { class: 'list-item' }, h('div', { class: 'body' }, h('span', { class: 'title' }, patientLink(s.patientId)), h('small', s.reason)), btn('Fix', () => go('patients/' + s.patientId), { small: true, kind: 'ghost' }))))));
+      h('div', { class: 'list' }, skipped.slice(0, 50).map(s => h('div', { class: 'list-item' }, h('div', { class: 'body' }, h('span', { class: 'title' }, patientLink(s.patientId)), h('small', s.reason)), btn('Fix', () => go('patients/' + s.patientId), { small: true, kind: 'ghost' })))),
+      skipped.length > 50 && h('p', { class: 'small muted', style: { margin: '.6rem 0 0' } }, `Showing the first 50 of ${skipped.length}.`)));
   }
 }
 

@@ -232,7 +232,7 @@ function visitCard(v) {
       row('Other prescription notes', v.prescription), row('Advice', v.advice), row('Next steps', v.nextSteps),
       next && row('Next visit', `${fmtDate(next.date)}, ${fmtTime12(next.time)}`), v.finished && row('Treatment', 'finished (last session)')),
     h('div', { class: 'row' },
-      hasRxContent(v) && h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(v.id), title: 'Send the prescription PDF on WhatsApp' }, icon('whatsapp', 15)),
+      hasRxContent(v) && h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(v.id), title: 'Send the prescription as a picture on WhatsApp' }, icon('whatsapp', 15)),
       hasRxContent(v) && btn('', () => downloadPrescription(v.id), { kind: 'ghost', small: true, ico: 'download', title: 'Prescription PDF' }),
       btn('', () => go('visit/' + v.id), { kind: 'ghost', small: true, ico: 'edit', title: 'Open and edit' }),
       btn('', async () => { if (await confirmDialog({ title: 'Delete this visit?', message: 'The notes, prescription and its saved PDF are removed. This cannot be undone.', confirmLabel: 'Delete', danger: true })) actions.deleteVisit(v.id); }, { kind: 'ghost', small: true, ico: 'trash', title: 'Delete' })),

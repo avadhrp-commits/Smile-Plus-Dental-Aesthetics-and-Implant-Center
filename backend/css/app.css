@@ -1,10 +1,10 @@
 /* Smile+ Clinic Manager - design tokens follow the clinic brand (espresso / gold / ivory) */
 :root{
   --espresso-900:#241611; --espresso-800:#331F17; --espresso-700:#4A3226; --espresso-500:#6B4A38;
-  --gold-600:#A97C2F; --gold-500:#C79A4B; --gold-300:#E3C486; --gold-100:#F3E4C6;
+  --gold-600:#A97C2F; --gold-text:#85601E; --gold-500:#C79A4B; --gold-300:#E3C486; --gold-100:#F3E4C6;
   --ivory-50:#FFFDF9; --ivory-100:#FBF7F0; --ivory-200:#F5EEE1;
-  --ink:#2A1D16; --muted:#7A6A5E; --line:#E7DCCB; --line-soft:#F0E8DA; --line-strong:#D6C7B0;
-  --green:#1F8A4C; --green-bg:#E3F4EA; --blue:#2B6CB0; --blue-bg:#E4EEF9; --purple:#7B4FA6; --purple-bg:#EFE7F7;
+  --ink:#2A1D16; --muted:#706157; --line:#E7DCCB; --line-soft:#F0E8DA; --line-strong:#D6C7B0;
+  --green:#17703D; --green-bg:#E3F4EA; --blue:#2B6CB0; --blue-bg:#E4EEF9; --purple:#7B4FA6; --purple-bg:#EFE7F7;
   --red:#B3372F; --red-bg:#FBE8E6; --grey:#6B6159; --grey-bg:#ECE6DD; --gold-bg:#FBF0D8;
   --radius:14px; --radius-sm:10px; --shadow:0 10px 30px -18px rgba(36,22,17,.35); --shadow-lg:0 30px 70px -25px rgba(20,12,9,.55);
   --sidebar:236px;
@@ -16,7 +16,7 @@ body.modal-open{overflow:hidden}
 h1,h2,h3,h4{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:var(--espresso-800);margin:0;letter-spacing:-.005em}
 h1{font-size:1.55rem} h2{font-size:1.2rem} h3{font-size:1.02rem}
 p{margin:0 0 .6rem}
-a{color:var(--gold-600)}
+a{color:var(--gold-text)}
 button{font:inherit;cursor:pointer}
 :focus-visible{outline:2.5px solid var(--gold-500);outline-offset:2px;border-radius:6px}
 .ico{display:inline-flex;flex:none;vertical-align:middle}
@@ -79,7 +79,7 @@ textarea{resize:vertical;min-height:70px}
 .btn-ghost{background:transparent;color:var(--espresso-700)} .btn-ghost:hover{background:var(--ivory-200)}
 .btn-danger{background:var(--red);color:#fff}
 .btn-gold{background:linear-gradient(135deg,var(--gold-500),var(--gold-600));color:var(--espresso-900)}
-.btn-wa{background:linear-gradient(135deg,#25D366,#1DA851);color:#fff;box-shadow:0 8px 18px -10px rgba(29,168,81,.8)}
+.btn-wa{background:linear-gradient(135deg,#12874A,#0B6E36);color:#fff;box-shadow:0 8px 18px -10px rgba(11,110,54,.8)}
 .btn-sm{padding:.34rem .75rem;font-size:.8rem}
 .icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--espresso-700)} .icon-btn:hover{background:var(--ivory-200)}
 .badge{display:inline-flex;align-items:center;gap:.3rem;padding:.12rem .55rem;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.02em;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}
@@ -109,7 +109,7 @@ textarea{resize:vertical;min-height:70px}
 .stat .label{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
 .stat .value{font-family:Georgia,serif;font-size:1.8rem;font-weight:600;color:var(--espresso-800);line-height:1.1}
 .stat .sub{font-size:.8rem;color:var(--muted)}
-.stat.link{text-decoration:none;color:inherit;cursor:pointer} .stat.link:hover .value{color:var(--gold-600)}
+.stat.link{text-decoration:none;color:inherit;cursor:pointer} .stat.link:hover .value{color:var(--gold-text)}
 .table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--line);background:#fff}
 .table{width:100%;border-collapse:collapse;font-size:.92rem}
 .table th{text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:.65rem .85rem;border-bottom:1px solid var(--line);background:var(--ivory-50);white-space:nowrap}
@@ -175,7 +175,7 @@ hr{border:0;border-top:1px solid var(--line);margin:1rem 0}
 .picker{position:relative} .picker.has-value input{font-weight:600}
 .picker-list{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);z-index:80;max-height:300px;overflow:auto}
 .picker-item{display:flex;align-items:center;gap:.6rem;width:100%;text-align:left;padding:.5rem .7rem;border:0;background:none} .picker-item:hover{background:var(--ivory-100)}
-.picker-item small{display:block;color:var(--muted)} .picker-new{border-top:1px solid var(--line);color:var(--gold-600);font-weight:600}
+.picker-item small{display:block;color:var(--muted)} .picker-new{border-top:1px solid var(--line);color:var(--gold-text);font-weight:600}
 .modal-backdrop{position:fixed;inset:0;background:rgba(24,14,10,.55);display:grid;place-items:center;z-index:100;padding:1rem;animation:fade .15s}
 .modal{background:#fff;border-radius:20px;box-shadow:var(--shadow-lg);width:min(640px,100%);max-height:calc(100vh - 2rem);display:flex;flex-direction:column;animation:rise .18s}
 .modal-sm{width:min(430px,100%)} .modal-lg{width:min(900px,100%)} .modal-xl{width:min(1120px,100%)}
@@ -347,4 +347,13 @@ kbd{background:var(--ivory-200);border:1px solid var(--line-strong);border-botto
   .patient-head{flex-wrap:wrap!important}
   .patient-head > .grow{flex:1 1 calc(100% - 84px)}
   .patient-head > .patient-actions{flex:1 1 100%;justify-content:flex-start!important}
+}
+
+/* touch screens: small controls get a finger-sized target (about 38px) without changing how they look on a mouse computer */
+@media (pointer:coarse){
+  .btn-sm{min-height:38px}
+  .icon-btn{width:40px;height:40px}
+  .chip-btn,.rx-chip{min-height:34px;display:inline-flex;align-items:center}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px}
+  select{max-width:100%}
 }

@@ -7,7 +7,7 @@ import {
   fmtDate, fmtDateLong, fmtTime12, weekdayName, normalizePhone, waLink, renderTemplate,
   monthsBetween, addDays, diffDays, fmtINR, firstName, timeToMin, isIndianMobile,
 } from './util.js';
-import { patientLedger, invoiceDue } from './billing.js';
+import { ledgerIndex, paidIndex, dueFromIndex } from './billing.js';
 
 export const KIND_LABELS = {
   confirmation: 'Confirm booking',
@@ -175,15 +175,20 @@ export function buildQueue({ patients, appointments, invoices, payments, message
 
   // Payment reminders: balance outstanding and the oldest open invoice is old enough.
   if (r.dueAfterDays >= 0) {
+    // balances and open invoices for everyone in one pass each, not a scan of every invoice and payment per patient
+    const ledgers = ledgerIndex(invoices, payments);
+    const paid = paidIndex(payments);
+    const openBy = new Map();
+    for (const i of invoices) if (dueFromIndex(i, paid) > 0) (openBy.get(i.patientId) || openBy.set(i.patientId, []).get(i.patientId)).push(i);
     for (const p of patients) {
       if (!canMessage(p)) continue;
-      const ledger = patientLedger(p.id, invoices, payments);
-      if (ledger.due <= 0) continue;
-      const open = invoices.filter(i => i.patientId === p.id && !i.voided && invoiceDue(i, payments) > 0).sort((a, b) => a.date.localeCompare(b.date));
+      const due = Math.max(0, ledgers.get(p.id)?.balance || 0);
+      if (due <= 0) continue;
+      const open = (openBy.get(p.id) || []).sort((a, b) => a.date.localeCompare(b.date));
       if (!open.length || diffDays(open[0].date, now.date) < r.dueAfterDays) continue;
       const last = sent.get(`due:${p.id}`);
       if (last && diffDays(last, now.date) < r.dueCooldownDays) continue;
-      push('due', p, p.id, { extra: { balance: ledger.due, invoiceNo: open[0].number }, note: `Oldest invoice ${open[0].number}` });
+      push('due', p, p.id, { extra: { balance: due, invoiceNo: open[0].number }, note: `Oldest invoice ${open[0].number}` });
     }
   }
 
