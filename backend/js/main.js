@@ -112,7 +112,7 @@ const fmtTime = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', m
 
 // The little cloud button in the top bar: whether this device is in step with the others.
 const SYNC_LOOK = {
-  off: ['Not synced', 'grey'], syncing: ['Syncing...', 'ok'], synced: ['Synced', 'ok'], offline: ['Offline', 'warn'],
+  off: ['Not synced', 'grey'], syncing: ['Syncing...', 'ok'], synced: ['Live', 'ok'], offline: ['Offline', 'warn'],
   signin: ['Sign in to sync', 'warn'], key: ['Passphrase needed', 'warn'], error: ['Sync problem', 'bad'],
 };
 function syncChip() {
@@ -123,7 +123,7 @@ function syncChip() {
     const when = s.lastSyncAt ? `Last synced ${fmtTime(s.lastSyncAt)}. ` : '';
     el.className = `sync-chip ${tone === 'grey' ? '' : 'tone-' + tone}${s.state === 'syncing' ? ' busy' : ''}`;
     el.replaceChildren(icon('cloud', 16), h('span', label + waiting));
-    el.title = s.state === 'off' ? 'This device keeps its own copy only. Click to sync with your other devices.' : `${when}${s.message || ''}`.trim() || 'Synced with the clinic cloud';
+    el.title = s.state === 'off' ? 'This device keeps its own copy only. Click to sync with your other devices.' : `${when}${s.message || ''}`.trim() || 'Live: changes on any device appear here within a few seconds, with nothing to tap.';
     const foot = $('#where-data');
     if (foot) foot.textContent = s.state === 'off' ? 'Data stays on this device' : 'Synced across your devices';
   };

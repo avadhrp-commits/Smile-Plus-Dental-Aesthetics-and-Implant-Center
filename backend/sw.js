@@ -1,6 +1,6 @@
 // Service worker: lets the app open without internet. Network first (so updates show up),
 // with the cached copy as a fallback. Patient data is not stored here - it lives in IndexedDB.
-const CACHE = 'smileplus-clinic-v5';
+const CACHE = 'smileplus-clinic-v6';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'assets/icon-192.png', 'assets/icon-512.png',
   'js/main.js', 'js/demo.js',

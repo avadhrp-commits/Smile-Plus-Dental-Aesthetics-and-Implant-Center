@@ -66,9 +66,11 @@ export function createSync({ local, remote, key, device, mirror = () => false, o
   async function pull() {
     let total = 0;
     let bad = 0;
+    let lastHead;
     for (;;) {
       const cur = await local.cursor();
       const rows = await remote.pull(cur, PULL_PAGE);
+      lastHead = rows.head;
       // a cloud that skips replaced entries (Google Sheets) says how far it read (rows.next) and whether more is waiting
       const next = Math.max(Number(rows.next) || 0, rows.reduce((m, r) => Math.max(m, r.seq), 0));
       if (!rows.length) { if (next > cur) await local.setCursor(next); break; }
@@ -84,7 +86,8 @@ export function createSync({ local, remote, key, device, mirror = () => false, o
     let rewound = false;
     if (!total && remote.head && local.rewind) {
       const mine = await local.high();
-      if (mine > 0 && (await remote.head()) < mine) { await local.rewind(); rewound = true; }
+      const theirs = Number.isFinite(lastHead) ? lastHead : await remote.head();
+      if (mine > 0 && theirs < mine) { await local.rewind(); rewound = true; }
     }
     return { total, bad, rewound };
   }

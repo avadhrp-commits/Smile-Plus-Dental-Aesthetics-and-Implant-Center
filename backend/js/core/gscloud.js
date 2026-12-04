@@ -93,12 +93,14 @@ export function createGoogleRemote({ url, session = null, onSession = () => {}, 
       let next = since;
       let rows = [];
       let more = false;
+      let head = 0;
       do { // entries that were replaced by a newer edit are skipped by the script; keep reading until something real turns up
         const r = await authed('pull', { since: next, lim });
-        rows = r.rows; next = r.next; more = r.more;
+        rows = r.rows; next = r.next; more = r.more; head = Number(r.head) || 0;
       } while (!rows.length && more);
       rows.next = next;
       rows.more = more;
+      rows.head = head; // the cloud's newest position, so an idle check is one request instead of two
       return rows;
     },
     head: () => authed('head').then(r => Number(r.head) || 0),

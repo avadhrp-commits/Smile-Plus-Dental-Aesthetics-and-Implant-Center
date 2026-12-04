@@ -401,7 +401,13 @@ function cloudSection(body, params) {
     ].filter(Boolean));
   };
 
+  // the card around the form is only there while there is a form (nothing to fill in when connected and in step)
+  const formCard = card(formBox);
   function paintForm() {
+    paintFormInner();
+    formCard.hidden = !formBox.hasChildNodes();
+  }
+  function paintFormInner() {
     const s = cloudSync.status();
     shown = formKey();
     clear(formBox);
@@ -513,8 +519,8 @@ function cloudSection(body, params) {
       h('li', h('strong', 'A lost passphrase cannot be recovered. '), 'Keep it written down in a safe place. If a staff member leaves, delete their account in Supabase; they can no longer reach the cloud.')));
 
   body.append(card(h('h2', 'Sync across phone, tablet and every desk'),
-    note('Keep the same patients, appointments, bills and documents on every device. Everything stays encrypted; you own the cloud account.'),
-    statusBox), stepsG, stepsS, card(formBox), accountBox, protect);
+    note('Keep the same patients, appointments, bills and documents on every device. It updates by itself every few seconds while the screen is open: there is nothing to press.'),
+    statusBox), stepsG, stepsS, formCard, accountBox, protect);
   paintStatus();
   paintForm();
   const off = cloudSync.onChange(() => {

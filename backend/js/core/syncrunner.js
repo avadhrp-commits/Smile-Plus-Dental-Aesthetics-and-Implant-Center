@@ -13,8 +13,14 @@ import { store } from './store.js';
 
 export const MIN_PASSPHRASE = 10;
 const COUNTER_WAIT_MS = 6000;   // never keep someone waiting at the desk for an invoice number
-const SYNC_EVERY_MS = 45000;
-const AFTER_CHANGE_MS = 2500;
+// "Live": while the screen is open and in use the cloud is checked every few seconds, so a change made on another device
+// shows up within about 10 seconds with nobody tapping anything. It slows down when nobody has touched the screen for a
+// while, after a failure, and stops while the tab is hidden (the browser pauses hidden tabs anyway; the moment it is shown
+// again it syncs at once). Google limits how often a script may run, so do not make this much faster.
+const LIVE_EVERY_MS = 8000;
+const RELAXED_EVERY_MS = 30000;
+const ACTIVE_WINDOW_MS = 10 * 60 * 1000;
+const AFTER_CHANGE_MS = 1200;
 
 function withTimeout(promise, ms) {
   let t;
@@ -36,6 +42,7 @@ export function createSyncRunner({ store, fetchFn, iterations = KDF_ITERATIONS, 
   let timer = null;
   let ticker = null;
   let started = false;
+  let stopped = false;
   const st = { state: 'off', message: '', lastSyncAt: null, pending: 0 };
   const listeners = new Set();
   const set = patch => {
@@ -124,8 +131,18 @@ export function createSyncRunner({ store, fetchFn, iterations = KDF_ITERATIONS, 
       countPending().then(n => set({ pending: n }));
       schedule(AFTER_CHANGE_MS);
     });
-    ticker = setInterval(() => { if (!globalThis.document?.hidden) syncNow(); }, SYNC_EVERY_MS);
-    ticker.unref?.();
+    let lastTouch = Date.now();
+    for (const ev of ['pointerdown', 'keydown', 'scroll']) globalThis.addEventListener?.(ev, () => { lastTouch = Date.now(); }, { passive: true });
+    const nextIn = () => (st.state === 'synced' || st.state === 'syncing') && Date.now() - lastTouch < ACTIVE_WINDOW_MS ? LIVE_EVERY_MS : RELAXED_EVERY_MS;
+    const tick = () => {
+      if (stopped) return;
+      ticker = setTimeout(async () => {
+        if (!globalThis.document?.hidden) await syncNow();
+        tick();
+      }, nextIn());
+      ticker.unref?.();
+    };
+    tick();
     globalThis.addEventListener?.('online', () => syncNow());
     globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) syncNow(); });
   }
@@ -289,7 +306,7 @@ export function createSyncRunner({ store, fetchFn, iterations = KDF_ITERATIONS, 
       set({ state: 'off', message: '', pending: 0, lastSyncAt: null });
     },
 
-    stop() { clearTimeout(timer); clearInterval(ticker); },
+    stop() { stopped = true; clearTimeout(timer); clearTimeout(ticker); },
   };
   return api;
 }
