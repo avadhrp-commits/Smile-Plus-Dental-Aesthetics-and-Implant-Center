@@ -29,6 +29,17 @@ export const APPT_STATUSES = {
   'no-show': { label: 'No-show', tone: 'red', active: false },
 };
 
+// What the front desk can set by hand. A new booking starts as 'scheduled' (not yet confirmed). Older records may still
+// carry arrived / in-progress / no-show: they keep displaying and can still be completed or cancelled.
+export const APPT_CHOICES = ['confirmed', 'completed', 'cancelled'];
+
+// ---- prescriptions
+// Dose patterns are written the way patients know them: morning-afternoon-night, so 1-0-1 is morning and night.
+export const RX_FORMS = ['Tab.', 'Cap.', 'Syp.', 'Drops', 'Gel', 'Oint.', 'Mouthwash', 'Inj.', 'Other'];
+export const RX_PATTERNS = ['1-0-1', '1-1-1', '1-0-0', '0-1-0', '0-0-1', '1-1-0', '0-1-1', '1-1-1-1', 'SOS (only when needed)', 'Apply locally'];
+export const RX_TIMINGS = ['After food', 'Before food', 'Empty stomach', 'After breakfast', 'After lunch', 'After dinner', 'Before dinner', 'At bedtime', 'Any time'];
+export const RX_DAYS = [3, 5, 7, 10, 14];
+
 // Mirrors the intake checklist on the public patient-care page.
 export const MEDICAL_FLAGS = [
   'Diabetes',
@@ -101,6 +112,14 @@ export const DEFAULT_TEMPLATES = {
       'Hello {patientName}, this is a gentle reminder of a pending balance of {balance} at {clinicName}.\n\n' +
       '{payInfo}\n\n' +
       'After paying, please send us a screenshot of the payment here so we can update your account. Thank you.',
+  },
+  // sent by hand from the visit page, together with the prescription PDF; {nextVisit} is a ready-made sentence or nothing
+  rx: {
+    label: 'Prescription (manual)',
+    text:
+      'Hello {patientName}, here is your prescription from {clinicName} dated {date}.\n\n' +
+      '{nextVisit}\n\n' +
+      'Please take the medicines exactly as written. If you have any problem, message us here or call {clinicPhone}.',
   },
   review: {
     label: 'Google review request (manual)',
@@ -187,6 +206,20 @@ export function defaultSettings() {
       upiQr: '', // the clinic's UPI QR image as a small data URL (uploaded in Settings)
       bankDetails: '',
       footerNote: 'Thank you for choosing Smile+.',
+    },
+    // The clinic's routine medicines are entered by the clinic on the Medicines page: dosing is the doctor's decision, so none
+    // are pre-filled. Each: { id, form, name, strength, pattern, timing, days, note }.
+    rx: {
+      medicines: [],
+      qualification: '', // printed under the doctor's name, e.g. "BDS, MDS"
+      footer: 'Please take the medicines exactly as written. For any problem, call {clinicPhone}.',
+      advicePresets: [
+        'Brush gently twice a day with a soft brush.',
+        'Rinse with lukewarm salt water after meals.',
+        'Avoid very hot, hard or sticky food on the treated side.',
+        'Do not spit or rinse forcefully for 24 hours after an extraction.',
+        'Call us if pain, swelling or bleeding increases.',
+      ],
     },
     expenseCategories: [...EXPENSE_CATEGORIES],
     privacy: { autoLockMin: 10 }, // the sign-in itself lives in the 'login' meta record (see core/login.js)

@@ -14,10 +14,11 @@ export const DOC_CATEGORIES = [
   ['salary', 'Salary / staff payment'],
   ['cash', 'Cash transaction'],
   ['patient', 'Patient document (X-ray, report, consent)'],
+  ['prescription', 'Prescription (made by the visit page)'],
   ['other', 'Other'],
 ];
 export const docCategoryLabel = k => DOC_CATEGORIES.find(c => c[0] === k)?.[1] || 'Other';
-export const docCategoryShort = k => ({ payment: 'Payment', bill: 'Bill', salary: 'Salary', cash: 'Cash', patient: 'Patient', other: 'Other' }[k] || 'Other');
+export const docCategoryShort = k => ({ payment: 'Payment', bill: 'Bill', salary: 'Salary', cash: 'Cash', patient: 'Patient', prescription: 'Prescription', other: 'Other' }[k] || 'Other');
 
 export const MAX_IMAGE_EDGE = 1600; // pixels; plenty to read a UPI screenshot or a printed bill
 export const MAX_INPUT_BYTES = 30 * 1024 * 1024; // a phone photo can be large before it is shrunk

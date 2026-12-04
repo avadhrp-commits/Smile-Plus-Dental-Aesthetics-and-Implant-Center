@@ -11,6 +11,8 @@ import { openInvoiceForm, openPaymentForm, invoicesTable, paymentsTable } from '
 import { openPlanForm, planCard } from './plans.js';
 import { docsCard } from './documents.js';
 import { docsFor } from '../core/docs.js';
+import { lineSummary, hasRxContent } from '../core/rx.js';
+import { sendPrescription, downloadPrescription } from './rxshare.js';
 import { go } from '../core/nav.js';
 
 export const title = 'Patients';
@@ -131,7 +133,7 @@ function renderProfile(root, id, params) {
   const waNumber = phoneFor(p);
 
   const header = h('div', { class: 'card' },
-    h('div', { class: 'row', style: { alignItems: 'flex-start', flexWrap: 'nowrap', gap: '1rem' } },
+    h('div', { class: 'row patient-head', style: { alignItems: 'flex-start', flexWrap: 'nowrap', gap: '1rem' } },
       avatar(p.name, 64),
       h('div', { class: 'grow', style: { minWidth: 0 } },
         h('div', { class: 'row' }, h('h1', p.name), p.archived && badge('Archived', 'grey'), p.doNotMessage && badge('No messages', 'grey')),
@@ -143,7 +145,7 @@ function renderProfile(root, id, params) {
         ),
         hasAlerts(p) && h('div', { class: 'chips', style: { marginTop: '.6rem' } }, alertChips(p)),
       ),
-      h('div', { class: 'row', style: { justifyContent: 'flex-end' } },
+      h('div', { class: 'row patient-actions', style: { justifyContent: 'flex-end' } },
         btn('Book', () => openAppointmentForm({ patientId: id }), { kind: 'primary', ico: 'calendar' }),
         btn('Invoice', () => openInvoiceForm({ patientId: id }), { ico: 'receipt' }),
         btn('Edit', () => openPatientForm({ patient: p }), { ico: 'edit' }),
@@ -221,31 +223,25 @@ async function erasePatientFlow(p) {
 // ------------------------------------------------------------------ clinical notes
 function visitCard(v) {
   const row = (label, text) => text && h('div', { style: { marginTop: '.3rem' } }, h('strong', { class: 'small' }, label + ': '), h('span', { style: { whiteSpace: 'pre-line' } }, text));
+  const meds = (v.rx || []).map(l => lineSummary(l));
+  const next = v.nextApptId ? store.get('appointments', v.nextApptId) : null;
   return h('div', { class: 'list-item', style: { alignItems: 'flex-start' } },
     h('div', { class: 'time-col' }, fmtDate(v.date)),
-    h('div', { class: 'body' }, row('Complaint', v.complaint), row('Diagnosis', v.diagnosis), row('Treatment', v.treatment), row('Teeth / area', v.teeth), row('Prescription', v.prescription), row('Next steps', v.nextSteps)),
-    h('div', { class: 'row' }, btn('', () => openVisitForm({ visit: v }), { kind: 'ghost', small: true, ico: 'edit', title: 'Edit' }), btn('', async () => { if (await confirmDialog({ title: 'Delete this note?', message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true })) store.remove('visits', v.id); }, { kind: 'ghost', small: true, ico: 'trash', title: 'Delete' })),
+    h('div', { class: 'body' }, row('Complaint', v.complaint), row('Observation', v.diagnosis), row('Treatment', v.treatment), row('Teeth / area', v.teeth),
+      meds.length > 0 && h('div', { style: { marginTop: '.3rem' } }, h('strong', { class: 'small' }, 'Prescription:'), h('ul', { class: 'rx-mini' }, meds.map(m => h('li', m)))),
+      row('Other prescription notes', v.prescription), row('Advice', v.advice), row('Next steps', v.nextSteps),
+      next && row('Next visit', `${fmtDate(next.date)}, ${fmtTime12(next.time)}`), v.finished && row('Treatment', 'finished (last session)')),
+    h('div', { class: 'row' },
+      hasRxContent(v) && h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(v.id), title: 'Send the prescription PDF on WhatsApp' }, icon('whatsapp', 15)),
+      hasRxContent(v) && btn('', () => downloadPrescription(v.id), { kind: 'ghost', small: true, ico: 'download', title: 'Prescription PDF' }),
+      btn('', () => go('visit/' + v.id), { kind: 'ghost', small: true, ico: 'edit', title: 'Open and edit' }),
+      btn('', async () => { if (await confirmDialog({ title: 'Delete this visit?', message: 'The notes, prescription and its saved PDF are removed. This cannot be undone.', confirmLabel: 'Delete', danger: true })) actions.deleteVisit(v.id); }, { kind: 'ghost', small: true, ico: 'trash', title: 'Delete' })),
   );
 }
 
 function notesTab(p, visits) {
-  return section('Clinical notes', { right: btn('Add note', () => openVisitForm({ patientId: p.id }), { kind: 'primary', small: true, ico: 'plus' }) },
-    visits.length ? h('div', { class: 'list' }, visits.map(visitCard)) : emptyState('plan', 'No clinical notes yet', 'Record complaints, diagnosis and treatment done at each visit.'));
-}
-
-function openVisitForm({ visit, patientId }) {
-  const f = { date: todayStr(), complaint: '', diagnosis: '', treatment: '', teeth: '', prescription: '', nextSteps: '', ...(visit || {}), patientId: visit?.patientId || patientId };
-  const ta = (key, label, ph, wide = true) => field(label, h('textarea', { rows: 2, placeholder: ph, onInput: e => (f[key] = e.target.value) }, f[key] || ''), { wide });
-  const err = h('small', { class: 'err' });
-  const m = modal({
-    title: visit ? 'Edit clinical note' : 'Add clinical note', size: 'lg',
-    body: h('div', { class: 'form-grid' },
-      field('Date', h('input', { type: 'date', value: f.date, onInput: e => (f.date = e.target.value) })),
-      field('Teeth / area (FDI numbers)', h('input', { type: 'text', value: f.teeth, placeholder: 'e.g. 36, 37', onInput: e => (f.teeth = e.target.value) })),
-      ta('complaint', 'Chief complaint', 'Why did the patient come in?'), ta('diagnosis', 'Diagnosis / findings', ''), ta('treatment', 'Treatment done', ''), ta('prescription', 'Prescription', 'Medicines and instructions'), ta('nextSteps', 'Next steps', 'Follow-up, review date…'), err,
-    ),
-    footer: [btn('Cancel', () => m.close(), { kind: 'ghost' }), btn('Save note', async () => { try { await actions.saveVisit({ ...(visit || {}), ...f }); m.close(); toast('Note saved', { tone: 'ok' }); } catch (e) { err.textContent = e.message; } }, { kind: 'primary', ico: 'check' })],
-  });
+  return section('Clinical notes', { right: btn('Add visit notes', () => go('visit/new?patient=' + p.id), { kind: 'primary', small: true, ico: 'plus' }) },
+    visits.length ? h('div', { class: 'list' }, visits.map(visitCard)) : emptyState('plan', 'No clinical notes yet', 'Mark an appointment as Completed to record the observation, prescription and advice, or add notes here.'));
 }
 
 // ------------------------------------------------------------------ manual WhatsApp message

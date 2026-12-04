@@ -317,3 +317,34 @@ kbd{background:var(--ivory-200);border:1px solid var(--line-strong);border-botto
   .list-item .body{flex:1 1 9rem}
   .list-item > .row{flex:1 1 100%}
 }
+
+/* ---------------------------------------------------------------- visit page and prescription */
+.visit-page{max-width:980px}
+.visit-actions{position:sticky;bottom:.6rem;z-index:6;display:grid;gap:.4rem;padding:.7rem .9rem;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-lg)}
+.visit-page .seg{display:flex;flex-wrap:wrap;border-radius:18px;width:fit-content;max-width:100%}
+.rx-list{display:grid;gap:.7rem}
+.rx-row{display:grid;gap:.5rem .6rem;align-items:end;padding:.7rem;border:1px solid var(--line);border-radius:12px;background:var(--ivory-100);
+  grid-template-columns:26px 96px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 40px;
+  grid-template-areas:"n form name name str rm" "n dose dose when days days" "n note note note note note"}
+.rx-n{grid-area:n;align-self:center;width:24px;height:24px;border-radius:50%;background:var(--espresso-800);color:#fff;font-size:.75rem;font-weight:600;display:grid;place-items:center}
+.rx-row > .btn{grid-area:rm;align-self:center}
+.rx-form{grid-area:form} .rx-name{grid-area:name} .rx-str{grid-area:str} .rx-dose{grid-area:dose} .rx-when{grid-area:when} .rx-days{grid-area:days} .rx-note{grid-area:note}
+.rx-f{min-width:0} .rx-f small{display:block;font-size:.72rem;color:var(--muted);margin-bottom:.15rem}
+.rx-f input,.rx-f select{width:100%}
+.rx-days .chips{margin-top:.3rem} .rx-days .chip-btn{font-family:inherit;padding:.05rem .5rem}
+.rx-chip{font-family:inherit!important;font-size:.82rem!important;padding:.25rem .7rem}
+.rx-mini{margin:.2rem 0 0;padding-left:1.1rem} .rx-mini li{font-size:.88rem}
+.rx-print img{display:block;width:100%;height:auto;page-break-after:always} .rx-print img:last-child{page-break-after:auto}
+@media (max-width:640px){
+  .rx-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"n rm" "form str" "name name" "dose when" "days days" "note note"}
+  .rx-n{justify-self:start} .rx-row > .btn{justify-self:end}
+  .visit-actions{bottom:.3rem;padding:.55rem .6rem}
+  .visit-actions .btn{padding-left:.65rem;padding-right:.65rem}
+}
+
+/* patient page header: on a phone the buttons go under the name instead of squeezing it */
+@media (max-width:640px){
+  .patient-head{flex-wrap:wrap!important}
+  .patient-head > .grow{flex:1 1 calc(100% - 84px)}
+  .patient-head > .patient-actions{flex:1 1 100%;justify-content:flex-start!important}
+}

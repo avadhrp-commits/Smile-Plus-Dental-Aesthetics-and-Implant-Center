@@ -21,10 +21,20 @@ export function render({ root }) {
     topic('A normal day at the front desk', ul([
       [h('strong', 'Book: '), 'New > Appointment (or click an empty slot on the calendar). The app warns about clashes and bookings outside opening hours.'],
       [h('strong', 'Confirm: '), 'After booking, tap "Send confirmation" in the message that appears. WhatsApp opens with the text ready.'],
-      [h('strong', 'Visit: '), 'On the dashboard or calendar press Arrived, then Start, then Complete.'],
-      [h('strong', 'Bill: '), 'After Complete, press "Create invoice". Prices fill in from your services list; change anything per patient.'],
+      [h('strong', 'Visit: '), 'An appointment is only ever Confirmed, Completed or Cancelled. Press Completed (on the dashboard, the calendar or the appointment) and the visit page opens.'],
+      [h('strong', 'Visit page: '), 'Write the observation, add medicines (tap a routine medicine, or type one), pick the advice, then choose what happens next: book the next visit, or "Treatment finished" if this was the last session. Save keeps everything with the patient.'],
+      [h('strong', 'Prescription: '), 'On the visit page press "Save & send on WhatsApp" for a PDF in one tap. It is also saved in the patient\'s Documents. PDF downloads it and Print prints it.'],
+      [h('strong', 'Bill: '), 'After Completed, press "Create invoice" (on the visit page or the appointment). Prices fill in from your services list; change anything per patient.'],
       [h('strong', 'Collect: '), 'Press "Receive" on the invoice. Part payments, advances and refunds all work. Print or send the receipt.'],
       [h('strong', 'Follow up: '), 'Open WhatsApp > Ready to send each morning for reminders, recalls and payment nudges.'],
+    ])),
+
+    topic('Medicines and prescriptions', ul([
+      [h('strong', 'Routine medicines: '), 'Open Medicines and add the medicines you prescribe often, once, with the usual dose (1-0-1 means morning and night), when to take them (before or after food, after dinner...) and the number of days. The list starts empty on purpose: dosing is the doctor\'s decision. On the visit page they appear as one-tap buttons and you can change anything for a patient.'],
+      [h('strong', 'Drafting a prescription: '), 'On the visit page you can also type any medicine that is not on the list. Tick "Remember new medicines" to add it to the routine list. "Repeat the prescription of..." copies the patient\'s last one.'],
+      [h('strong', 'Prescriptions by day: '), 'Medicines > Prescriptions lists every prescription, newest first. Pick a day or search a patient, then press WhatsApp, PDF or Print.'],
+      [h('strong', 'Sending the PDF: '), 'On a phone or tablet the share sheet opens: choose WhatsApp and the patient\'s chat. On a computer the PDF downloads and the WhatsApp chat opens; press the paperclip, choose Document and pick the PDF (a WhatsApp link cannot attach a file by itself).'],
+      [h('strong', 'What is printed: '), 'Clinic name, address and phone (Settings > Clinic), the doctor\'s name, the patient\'s allergies, the medicines, advice and the next visit. Medicines > On the prescription sets the qualifications, the bottom line and the ready-made advice. The PDF is a picture of the page, so its text cannot be selected or copied.'],
     ])),
 
     topic('How WhatsApp sending works (and what it cannot do)', ul([

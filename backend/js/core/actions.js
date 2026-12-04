@@ -6,7 +6,8 @@ import { findConflicts, checkHours, apptRange, overlaps } from './schedule.js';
 import { invoiceDue, paidFor, numberKey, formatNumber, findDuplicateNumbers, applyAdvance } from './billing.js';
 import { makeLog } from './messages.js';
 import { APPT_STATUSES, PAYMENT_MODES } from './defaults.js';
-import { deleteDocumentsOfPatient } from './docs.js';
+import { deleteDocumentsOfPatient, deleteDocument, addDocument } from './docs.js';
+import { cleanRx, newMedicines, rxFileName } from './rx.js';
 
 export class ValidationError extends Error {}
 const fail = msg => {
@@ -184,10 +185,65 @@ export async function deletePlan(id) {
 }
 
 // =============================================================== clinical notes
-export async function saveVisit(input) {
+// A visit is the doctor's record of one sitting: observation, treatment, the prescription (medicine lines), advice and
+// what happens next. It may belong to an appointment (apptId) or stand alone.
+function checkedVisit(input) {
   if (!input.patientId) fail('Choose a patient.');
   if (!isDateStr(input.date)) fail('Choose a valid date.');
-  return store.save('visits', { ...input });
+  const { lines, error } = cleanRx(input.rx);
+  if (error) fail(error);
+  return { ...input, rx: lines };
+}
+
+export async function saveVisit(input) {
+  return store.save('visits', checkedVisit(input));
+}
+
+// Finishes a visit from the visit page. In one go: checks everything, books the next visit when `next` is given
+// ({ date, time, durationMin, doctorId, title, planId, stageId }), saves the visit and, when asked, adds medicines that are
+// new to the clinic's routine list. Nothing is booked if the visit itself is not valid.
+export async function completeVisit({ visit, next = null, remember = false }) {
+  const rec = checkedVisit(visit);
+  let appointment = null;
+  if (next?.date) {
+    appointment = await saveAppointment({
+      patientId: rec.patientId, date: next.date, time: next.time, doctorId: next.doctorId || rec.doctorId,
+      durationMin: next.durationMin || 30, title: next.title || 'Follow-up', planId: next.planId || null, stageId: next.stageId || null, notes: '',
+    });
+    rec.nextApptId = appointment.id;
+    rec.finished = false;
+  }
+  const saved = await store.save('visits', rec);
+  let added = 0;
+  if (remember) {
+    const fresh = newMedicines(store.settings.rx.medicines, saved.rx);
+    if (fresh.length) { await store.updateSettings(s => { s.rx.medicines = [...s.rx.medicines, ...fresh]; }); added = fresh.length; }
+  }
+  return { visit: saved, appointment, added };
+}
+
+// The saved copy of a prescription PDF lives in Documents (category "Prescription") and is replaced when the visit is
+// saved again, so there is one current PDF per visit.
+export async function savePrescriptionPdf(visitId, bytes, patientName) {
+  const visit = store.get('visits', visitId);
+  if (!visit) fail('Save the visit first.');
+  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const name = rxFileName(patientName, visit.date);
+  const existing = visit.rxDocId ? store.get('documents', visit.rxDocId) : null;
+  if (existing) {
+    await store.putDocFile(existing.id, 'application/pdf', data);
+    return store.save('documents', { ...existing, size: data.byteLength, fileName: name, date: visit.date, patientId: visit.patientId });
+  }
+  const doc = await addDocument({ title: `Prescription ${visit.date}`, category: 'prescription', date: visit.date, patientId: visit.patientId }, { data, mime: 'application/pdf', size: data.byteLength, name });
+  await store.save('visits', { ...store.get('visits', visitId), rxDocId: doc.id });
+  return doc;
+}
+
+export async function deleteVisit(id) {
+  const v = store.get('visits', id);
+  if (!v) return;
+  if (v.rxDocId && store.get('documents', v.rxDocId)) await deleteDocument(v.rxDocId);
+  await store.remove('visits', id);
 }
 
 // =============================================================== billing

@@ -13,6 +13,8 @@ const ROUTES = {
   appointments: { title: 'Appointments', icon: 'calendar', load: () => import('./views/appointments.js') },
   patients: { title: 'Patients', icon: 'users', load: () => import('./views/patients.js') },
   plans: { title: 'Treatment plans', icon: 'plan', load: () => import('./views/plans.js') },
+  visit: { title: 'Visit & prescription', icon: 'pill', hidden: true, load: () => import('./views/visit.js') }, // opened from an appointment, not from the menu
+  medicines: { title: 'Medicines', icon: 'pill', load: () => import('./views/medicines.js') },
   billing: { title: 'Billing', icon: 'receipt', load: () => import('./views/billing.js') },
   expenses: { title: 'Expenses', icon: 'wallet', load: () => import('./views/expenses.js') },
   documents: { title: 'Documents', icon: 'folder', load: () => import('./views/documents.js') },
@@ -65,7 +67,8 @@ async function renderRoute(preserve = false) {
   state.route = key;
   $('#page-title').textContent = ROUTES[key].title;
   document.title = `${ROUTES[key].title} - Smile+ Clinic Manager`;
-  for (const a of document.querySelectorAll('.nav a')) a.classList.toggle('active', a.dataset.route === key);
+  const lit = key === 'visit' ? 'appointments' : key; // the visit page belongs to Appointments in the menu
+  for (const a of document.querySelectorAll('.nav a')) a.classList.toggle('active', a.dataset.route === lit);
   document.getElementById('app').classList.remove('nav-open');
 }
 
@@ -135,7 +138,7 @@ function syncChip() {
 function buildShell() {
   const app = $('#app');
   const search = globalSearch();
-  const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, Object.entries(ROUTES).filter(([k]) => k !== 'help' && k !== 'settings').map(([k, r]) =>
+  const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, Object.entries(ROUTES).filter(([k, r]) => k !== 'help' && k !== 'settings' && !r.hidden).map(([k, r]) =>
     h('a', { href: '#/' + k, 'data-route': k }, icon(r.icon, 19), h('span', r.title), k === 'messages' && h('b', { class: 'count', id: 'msg-count', hidden: true }, '0')),
   ));
   const foot = h('div', { class: 'sidebar-foot' },

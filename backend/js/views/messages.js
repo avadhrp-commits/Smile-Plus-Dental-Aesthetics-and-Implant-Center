@@ -14,6 +14,7 @@ const PLACEHOLDERS = {
   patientName: 'Full name', firstName: 'First name', clinicName: 'Clinic name', clinicPhone: 'Clinic phone', address: 'Clinic address', mapsLink: 'Google Maps link', reviewLink: 'Google review link', website: 'Website',
   doctor: 'Doctor', date: 'Date (5 Dec 2026)', dateLong: 'Date (Saturday, 5 December 2026)', weekday: 'Weekday', time: 'Time', service: 'Treatment', balance: 'Balance due', months: 'Months since last visit', invoiceNo: 'Invoice number',
   payInfo: 'How to pay (UPI ID and link from Settings > UPI & QR)', upiId: 'UPI ID', payLink: 'Payment link',
+  nextVisit: 'Next visit sentence (prescription message only)',
 };
 const edits = new Map(); // queue item key -> edited text (kept while the screen re-renders)
 const editing = new Set();

@@ -3,7 +3,9 @@ import { store, patientName } from '../core/store.js';
 import * as actions from '../core/actions.js';
 import { todayStr, addDays, startOfWeek, monthGrid, monthStart, monthLabel, fmtDate, fmtDateShort, fmtDateLong, fmtTime12, fmtTimeRange, timeToMin, minToTime, weekdayName, WEEKDAYS, isDateStr, fmtPhone, normalizePhone } from '../core/util.js';
 import { sessionsFor, gridBounds, layoutLanes, appointmentsOn, freeSlots, nextAvailable, holidayFor } from '../core/schedule.js';
-import { APPT_STATUSES } from '../core/defaults.js';
+import { APPT_STATUSES, APPT_CHOICES } from '../core/defaults.js';
+import { sendPrescription } from './rxshare.js';
+import { hasRxContent } from '../core/rx.js';
 import { compose, canMessage } from '../core/messages.js';
 import { activeDoctors, doctorOf, patientLink, billAppointment, invoiceForAppt, markSent } from './shared.js';
 import { openPatientForm } from './patients.js';
@@ -191,7 +193,9 @@ export function openAppointmentForm(opts = {}) {
     const s = settings.services.find(x => x.name === titleInput.value);
     if (s && !editing) { dur.value = f.durationMin = s.durationMin; check(); }
   });
-  const status = h('select', { onChange: e => { f.status = e.target.value; check(); } }, optionEls(Object.entries(APPT_STATUSES).map(([k, v]) => [k, v.label]), f.status));
+  const statusChoices = ['scheduled', ...APPT_CHOICES];
+  if (f.status && !statusChoices.includes(f.status)) statusChoices.push(f.status); // an older record keeps its own status
+  const status = h('select', { onChange: e => { f.status = e.target.value; check(); } }, optionEls(statusChoices.map(k => [k, APPT_STATUSES[k]?.label || k]), f.status));
   const notes = h('textarea', { rows: 2, placeholder: 'Anything the team should know', onInput: e => { f.notes = e.target.value; } }, f.notes || '');
   const checks = h('div', { class: 'warn-list' });
   const slotsBox = h('div', { class: 'slots' });
@@ -278,6 +282,7 @@ export function openApptDetail(id) {
     const sent = store.list('messages').filter(x => x.refId === a.id && x.channel !== 'skipped');
     const inv = invoiceForAppt(a);
     const plan = a.planId ? store.get('plans', a.planId) : null;
+    const visit = store.list('visits').find(v => v.apptId === a.id);
     clear(body).append(
       h('div', { class: 'row', style: { marginBottom: '.8rem' } }, avatar(p?.name || '?', 46), h('div', { class: 'grow' }, h('h3', patientLink(a.patientId)), h('small', { class: 'muted' }, p?.phone ? fmtPhone(normalizePhone(p.phone)) : 'No phone')), statusBadge(a.status)),
       p && (p.medical?.flags?.length || p.medical?.allergies) && h('div', { class: 'chips', style: { marginBottom: '.8rem' } }, [...(p.medical.flags || []).map(f => h('span', { class: 'chip alert' }, f)), p.medical.allergies && h('span', { class: 'chip alert' }, 'Allergy: ' + p.medical.allergies)]),
@@ -291,9 +296,15 @@ export function openApptDetail(id) {
       ),
       h('hr'),
       h('div', { class: 'small muted', style: { marginBottom: '.4rem' } }, 'Set status'),
-      h('div', { class: 'row' }, Object.entries(APPT_STATUSES).map(([k, v]) => btn(v.label, async () => { await actions.setAppointmentStatus(a.id, k); if (k === 'completed') toast('Marked as completed', { tone: 'ok', action: { label: 'Create invoice', onClick: () => { m.close(); billAppointment(a.id); } } }); paint(); }, { small: true, kind: a.status === k ? 'primary' : 'secondary' }))),
+      h('div', { class: 'row' }, APPT_CHOICES.map(k => btn(APPT_STATUSES[k].label, async () => {
+        if (a.status !== k) await actions.setAppointmentStatus(a.id, k);
+        if (k === 'completed') { m.close(); go('visit/' + a.id); return; } // completing leads to the visit page: prescription, advice, next visit
+        paint();
+      }, { small: true, kind: a.status === k ? 'primary' : 'secondary' }))),
       h('hr'),
       h('div', { class: 'row' },
+        a.status === 'completed' && btn(visit ? 'Visit & prescription' : 'Write visit notes', () => { m.close(); go('visit/' + a.id); }, { small: true, kind: 'primary', ico: 'pill' }),
+        visit && hasRxContent(visit) && h('button', { type: 'button', class: 'btn btn-wa btn-sm', onClick: () => sendPrescription(visit.id), title: 'Send the prescription PDF on WhatsApp' }, icon('whatsapp', 15), h('span', 'Prescription')),
         canMessage(p) && ['confirmation', 'reminder'].map(kind => {
           const { text, url } = compose(kind, { patient: p, appt: a, settings: store.settings });
           return h('a', { class: 'btn btn-wa btn-sm', href: url, target: '_blank', rel: 'noopener noreferrer', onClick: () => markSent({ kind, refId: a.id, patientId: p.id, text }, text) }, icon('whatsapp', 15), kind === 'confirmation' ? 'Send confirmation' : 'Send reminder');
@@ -305,7 +316,7 @@ export function openApptDetail(id) {
       ),
     );
   };
-  const off = store.on(ch => { if (ch.includes('appointments') || ch.includes('messages')) paint(); });
+  const off = store.on(ch => { if (ch.includes('appointments') || ch.includes('messages') || ch.includes('visits')) paint(); });
   const orig = m.close;
   m.close = r => { off(); orig(r); };
   paint();

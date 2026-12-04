@@ -5,6 +5,7 @@ import { store, patientName } from '../core/store.js';
 import * as actions from '../core/actions.js';
 import { fmtTime12, fmtDate, fmtINR } from '../core/util.js';
 import { APPT_STATUSES } from '../core/defaults.js';
+import { go } from '../core/nav.js';
 
 export const money = p => fmtINR(p);
 export const doctorOf = id => store.settings.doctors.find(d => d.id === id);
@@ -52,20 +53,23 @@ export async function billAppointment(apptId) {
 }
 
 // The next obvious step for an appointment, as small buttons.
+// Only three statuses are set by hand: Confirmed, Completed, Cancelled. Completing opens the visit page (observation,
+// prescription, advice, next visit). Older records may still be "arrived" / "in chair": they can be completed too.
 export function statusActions(a, { small = true } = {}) {
-  const set = status => async () => {
-    await actions.setAppointmentStatus(a.id, status);
-    if (status === 'completed') toast('Marked as completed', { tone: 'ok', action: { label: 'Create invoice', onClick: () => billAppointment(a.id) } });
-  };
   const b = (label, fn, kind = 'secondary', ico) => btn(label, e => { e?.stopPropagation?.(); fn(); }, { kind, small, ico });
+  const complete = async () => { await actions.setAppointmentStatus(a.id, 'completed'); go('visit/' + a.id); };
   switch (a.status) {
-    case 'scheduled':
-    case 'confirmed': return [b('Arrived', set('arrived'), 'secondary', 'check')];
-    case 'arrived': return [b('Start', set('in-progress'))];
-    case 'in-progress': return [b('Complete', set('completed'), 'primary', 'check')];
+    case 'scheduled': return [b('Confirm', () => actions.setAppointmentStatus(a.id, 'confirmed'), 'secondary', 'check'), b('Complete', complete, 'primary', 'check')];
+    case 'confirmed':
+    case 'arrived':
+    case 'in-progress': return [b('Complete', complete, 'primary', 'check')];
     case 'completed': {
       const inv = invoiceForAppt(a);
-      return [inv ? b('Invoice', () => { location.hash = '#/billing/' + inv.id; }, 'ghost', 'receipt') : b('Bill', () => billAppointment(a.id), 'primary', 'receipt')];
+      const visit = store.list('visits').find(v => v.apptId === a.id);
+      return [
+        b(visit ? 'Visit' : 'Notes', () => go('visit/' + a.id), 'ghost', 'pill'),
+        inv ? b('Invoice', () => go('billing/' + inv.id), 'ghost', 'receipt') : b('Bill', () => billAppointment(a.id), 'primary', 'receipt'),
+      ];
     }
     default: return [];
   }
