@@ -289,3 +289,31 @@ kbd{background:var(--ivory-200);border:1px solid var(--line-strong);border-botto
 .cloud-status{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:.82rem;word-break:break-all}
 @media (max-width:640px){ .sync-chip span:not(.ico){display:none} .sync-chip{padding:.4rem .5rem} }
+
+/* ---------------------------------------------------------------- small phones: tables become cards, notices stack */
+@media (max-width:640px){
+  .table-wrap{border:0;background:transparent;overflow:visible;border-radius:0}
+  .table,.table tbody,.table tfoot{display:block;width:100%}
+  .table thead{display:none}
+  .table tr{display:grid;grid-template-columns:1fr 1fr;gap:.15rem .9rem;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:.55rem .85rem;margin-bottom:.7rem;box-shadow:var(--shadow)}
+  .table td{display:block;min-width:0;padding:.3rem 0;border:0;text-align:left;overflow-wrap:anywhere}
+  .table td.num{text-align:left}
+  .table td::before{content:attr(data-label);display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:.05rem}
+  .table td[data-label=""]::before,.table td:first-child::before{display:none}
+  .table td:first-child{grid-column:1/-1;font-weight:600;font-size:1rem}
+  .table td[data-label=""]{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.45rem;padding-top:.45rem}
+  .table td:has(input,select,textarea){grid-column:1/-1}
+  .table td input,.table td select{width:100%}
+  .table tr.voided td{text-decoration:none}
+  .table tfoot tr{background:var(--ivory-50)}
+  .banner{flex-wrap:wrap;gap:.5rem;padding:.6rem .8rem;font-size:.86rem}
+  .banner .grow{flex:1 1 12rem}
+  .banner > .btn{flex:1 1 100%}
+  .modal{max-width:100%}
+  .page h2{font-size:1.25rem}
+}
+@media (max-width:640px){
+  .list-item{flex-wrap:wrap}
+  .list-item .body{flex:1 1 9rem}
+  .list-item > .row{flex:1 1 100%}
+}

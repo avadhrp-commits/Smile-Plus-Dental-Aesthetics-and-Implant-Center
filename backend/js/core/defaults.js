@@ -125,13 +125,19 @@ export const DEFAULT_TEMPLATES = {
 
 // Bumped when a default template changes. migrateSettings() upgrades a template only if the clinic
 // never edited it (its text still equals the old default), so customised wording is never overwritten.
-export const TEMPLATES_REV = 2;
+export const TEMPLATES_REV = 3;
+// The clinic's UPI ID for collecting payments (given by the owner, 2026-12-04). It goes into the {payInfo} line of the
+// payment reminder and onto unpaid invoices. Change it any time in Settings > UPI & QR.
+export const CLINIC_UPI_ID = 'yashasvi712-1@okaxis';
 const LEGACY_DUE_TEXT =
   'Hello {patientName}, this is a gentle reminder of a pending balance of {balance} at {clinicName}. ' +
   'Please let us know if you have any questions about it.';
 export function migrateSettings(s) {
-  if ((s.templatesRev || 1) < TEMPLATES_REV) {
-    if (s.templates?.due?.text === LEGACY_DUE_TEXT) s.templates.due.text = DEFAULT_TEMPLATES.due.text;
+  const rev = s.templatesRev || 1;
+  if (rev < TEMPLATES_REV) {
+    if (rev < 2 && s.templates?.due?.text === LEGACY_DUE_TEXT) s.templates.due.text = DEFAULT_TEMPLATES.due.text;
+    // once: a clinic that has not entered a UPI ID yet starts with the clinic's own (never overwrites one that was typed)
+    if (rev < 3 && s.billing && !String(s.billing.upiId || '').trim()) s.billing.upiId = CLINIC_UPI_ID;
     s.templatesRev = TEMPLATES_REV;
   }
   return s;
@@ -175,7 +181,7 @@ export function defaultSettings() {
       invoicePrefix: 'INV',
       receiptPrefix: 'RCP',
       taxPct: 0, // dental care is generally GST-exempt; confirm with your CA before changing
-      upiId: '',
+      upiId: CLINIC_UPI_ID,
       payeeName: '', // name shown by UPI apps (optional)
       payLink: '', // optional https:// payment link, may contain {amount} {invoice} {upi} {name}
       upiQr: '', // the clinic's UPI QR image as a small data URL (uploaded in Settings)

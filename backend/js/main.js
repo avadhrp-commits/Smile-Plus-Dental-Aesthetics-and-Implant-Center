@@ -209,6 +209,29 @@ function lock(info = '') {
   showLogin(info);
 }
 
+// On a phone the tables turn into cards (see the small-screen rules in app.css). Each cell then needs its column's
+// name, which is copied from the table head into data-label whenever a page draws a table.
+function labelTables() {
+  const page = $('#page');
+  if (!page) return;
+  const run = () => {
+    for (const t of page.querySelectorAll('table.table')) {
+      const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+      if (!heads.length) continue;
+      for (const tr of t.querySelectorAll('tr')) {
+        let col = 0;
+        for (const td of tr.children) {
+          if (td.tagName === 'TD' && td.dataset.label === undefined) td.dataset.label = td.colSpan > 1 ? '' : heads[col] || '';
+          col += td.colSpan || 1;
+        }
+      }
+    }
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; run(); }); } }).observe(page, { childList: true, subtree: true });
+  run();
+}
+
 function showLogin(info = '') {
   const record = loginRecord(store);
   if (!record) { // hosted copy, first time on this device: connect to the clinic Google Sheet, which also creates the local login
@@ -281,6 +304,7 @@ async function start() {
   // debugging hook, only when the address ends in ?debug on localhost (it hands out the whole store)
   if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('debug')) window.__clinic = { store, go };
   buildShell();
+  labelTables();
   startIdleLock();
   const rerender = debounce(() => { if (!state.locked) { renderRoute(true); updateQueueBadge(); renderBanners(); } }, 40);
   // 'meta'-only changes (last-backup time, backup folder) must not rebuild the page under someone who is typing
